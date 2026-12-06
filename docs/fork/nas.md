@@ -40,6 +40,8 @@ Create a folder, for example `/volume1/docker/mealie` on Synology, with two file
   POSTGRES_USER=mealie
   POSTGRES_DB=mealie
   TZ=Europe/Brussels
+  # optional: hours a web login lasts (default 48, so you sign in again after two days away); 8760 = a year
+  TOKEN_TIME=8760
   ```
 
 The project creates `data/` and `pgdata/` next to these files on first start. Include the whole folder in your NAS backups.
@@ -64,7 +66,7 @@ Portainer can deploy the same file straight from GitHub, with the settings typed
 1. Create the data folders on the NAS first (Synology's Docker does not create missing folders, and the stack will not start without them), for example `/volume1/docker/mealie/data` and `/volume1/docker/mealie/pgdata`.
 2. **Stacks**, **Add stack**, name `mealie`:
    - Build method **Web editor**, and paste the content of `docker-compose.nas.yml` from the repository. (The **Repository** method fails: Portainer refuses to clone repositories that contain symbolic links, and upstream Mealie has some.)
-3. **Environment variables**: add `BASE_URL`, `POSTGRES_PASSWORD` (and `COMPOSE_PROFILES=tunnel` with `TUNNEL_TOKEN` only for a dedicated tunnel), plus `DATA_DIR=/volume1/docker/mealie/data` and `PG_DATA_DIR=/volume1/docker/mealie/pgdata`. The two folder variables matter: without them Portainer stores the database inside its own internal volume, outside your NAS backups, and deleting the stack can delete your recipes.
+3. **Environment variables**: add `BASE_URL`, `POSTGRES_PASSWORD` (and `COMPOSE_PROFILES=tunnel` with `TUNNEL_TOKEN` only for a dedicated tunnel), plus `DATA_DIR=/volume1/docker/mealie/data` and `PG_DATA_DIR=/volume1/docker/mealie/pgdata`, and optionally `TOKEN_TIME` (hours a web login lasts, default 48). The two folder variables matter: without them Portainer stores the database inside its own internal volume, outside your NAS backups, and deleting the stack can delete your recipes.
 4. **Deploy the stack**.
 
 To update later: open the stack, **Pull and redeploy**, with **Re-pull image** switched on. Do not rely on Portainer's automatic GitOps polling for updates: it redeploys as soon as the repository changes, which is about 15 minutes before the new image finishes building, so it would restart on the old image.

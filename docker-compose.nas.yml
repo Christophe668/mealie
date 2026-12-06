@@ -20,6 +20,9 @@ services:
       ALLOW_SIGNUP: "false"
       TZ: ${TZ:-Europe/Brussels}
       HOST_IP: "*"
+      # How long a web login lasts, in hours (Mealie's default: 48). Each visit renews it, so a longer time means
+      # signing in again only after that long without opening Mealie. Max 9600 (400 days).
+      TOKEN_TIME: ${TOKEN_TIME:-48}
     volumes:
       # Portainer Git stacks resolve ./ inside Portainer's own volume: set DATA_DIR / PG_DATA_DIR to absolute NAS paths there.
       - ${DATA_DIR:-./data}:/app/data
