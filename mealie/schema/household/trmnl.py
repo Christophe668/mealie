@@ -83,12 +83,15 @@ class TrmnlTonightOut(MealieModel):
     to_buy: list[TrmnlToBuy] = []
     to_buy_more: int = 0
     """Always 0 now: every row is sent and the template fits them (kept for older templates)."""
+    to_check: list[TrmnlToBuy] = []
+    """Ingredients the check can't judge, by kind of food: at home but with no quantity or units that don't compare
+    (`left` says what there is, e.g. "reste 1 l" or "à la maison, quantité ?"), or recipe lines without a food."""
     at_home: list[TrmnlAtHome] = []
     """Ingredients at home, by kind of food; those whose pantry items have no quantity are left out."""
     ingredient_count: int = 0
     """Distinct foods judged: at home plus to buy."""
     to_check_count: int = 0
-    """Ingredients the check can't judge; while above 0 the screen never says "Rien à acheter"."""
+    """`to_check` rows, or 1 for a recipe without ingredients; while above 0 the screen never says "Rien à acheter"."""
     use_soon: list[TrmnlUseSoon] = []
     """Pantry items to use up, worst first: when nothing is planned, and beside a meal without a recipe."""
     places: list[TrmnlPlace] = []

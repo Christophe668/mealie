@@ -290,6 +290,26 @@ def _dinner(user: TestUser, lines: list[RecipeIngredient], scale: float = 1.0) -
     return recipe
 
 
+def test_every_unjudged_ingredient_is_named(user: TestUser):
+    """The screen lists what to check by name instead of only counting it: "+ 5 à vérifier" hid the ingredients."""
+    ml, litre, tbsp = _unit(user, "millilitre", "ml"), _unit(user, "litre", "l"), _unit(user, "c. à soupe")
+    oignon, bouillon, huile, orzo = (_food(user, n) for n in ("Oignon", "Bouillon de légumes", "Huile d'olive", "Orzo"))
+    _item(user, "Oignon", oignon)
+    _item(user, "Bouillon de légumes", bouillon)
+    _item(user, "Huile d'olive", huile, quantity=1, unit_id=litre.id)
+    _dinner(user, [_line(orzo, 200), _line(oignon, 1), _line(bouillon, 600, ml), _line(huile, 1, tbsp)])
+
+    out = _tonight(user)
+
+    assert [b.name for b in out.to_buy] == ["Orzo"]
+    assert {c.name: c.left for c in out.to_check} == {
+        "Oignon": "à la maison, quantité ?",
+        "Bouillon de légumes": "à la maison, quantité ?",
+        "Huile d'olive": "reste 1 l",
+    }
+    assert out.to_check_count == 3 and out.at_home == []
+
+
 def test_missing_food_to_buy(user: TestUser):
     ml = _unit(user, "millilitre", "ml")
     coco = _food(user, "Lait de coco")
@@ -347,20 +367,36 @@ def test_units_differ_to_check(user: TestUser):
 
     out = _tonight(user)
 
-    assert out.to_buy == [] and [a.name for a in out.at_home] == ["Lait de coco"]
+    # at home, but how much of it the recipe needs can't be told: listed to check, not as at home
+    assert out.to_buy == [] and out.at_home == []
+    assert [(c.name, c.quantity, c.left) for c in out.to_check] == [("Lait de coco", "400 ml", "reste 1 boîte")]
     assert out.to_check_count == 1
 
 
 def test_food_without_quantity_in_pantry(user: TestUser):
-    """At home, so not to buy; but kept without a quantity, so not listed, and the screen can't say all is there."""
+    """At home, so not to buy; but kept without a quantity, so the screen can't say there is enough: to check."""
     salt = _food(user, "Sel")
     _item(user, "Sel", salt)
-    _dinner(user, [_line(salt)])
+    _dinner(user, [_line(salt, 5)])
 
     out = _tonight(user)
 
     assert out.to_buy == [] and out.at_home == []
+    assert [(c.name, c.left) for c in out.to_check] == [("Sel", "à la maison, quantité ?")]
     assert out.to_check_count == 1 and out.ingredient_count == 1
+
+
+def test_to_taste_line_is_at_home(user: TestUser):
+    """ "Sel au goût" asks for no amount: whatever is at home does, even kept without a quantity."""
+    sel, poivre = _food(user, "Sel"), _food(user, "Poivre")
+    _item(user, "Sel", sel)
+    _item(user, "Poivre", poivre, quantity=1)
+    _dinner(user, [_line(sel, note="au goût"), _line(poivre, note="au goût")])
+
+    out = _tonight(user)
+
+    assert out.to_buy == [] and out.to_check == [] and out.to_check_count == 0
+    assert [a.name for a in out.at_home] == ["Poivre"]
 
 
 def test_food_without_quantity_missing(user: TestUser):
@@ -377,6 +413,7 @@ def test_unparsed_line_to_check(user: TestUser):
     out = _tonight(user)
 
     assert out.to_check_count == 1 and out.to_buy == [] and out.ingredient_count == 0
+    assert [c.name for c in out.to_check] == ["une pincée de bonheur"]
 
 
 def test_substitute_counts_at_home(user: TestUser):
@@ -505,6 +542,7 @@ def test_substitute_unknown_amount_to_check(user: TestUser):
 
     # at home, but kept without a quantity: not listed, and never "Rien à acheter"
     assert out.to_buy == [] and out.at_home == [] and out.to_check_count == 1
+    assert [(c.name, c.left) for c in out.to_check] == [("Crème", "Yaourt à la place ?")]
 
 
 def test_recipe_without_ingredients_is_to_check(user: TestUser):
@@ -512,7 +550,7 @@ def test_recipe_without_ingredients_is_to_check(user: TestUser):
 
     out = _tonight(user)
 
-    assert out.to_buy == [] and out.ingredient_count == 0 and out.to_check_count == 1
+    assert out.to_buy == [] and out.ingredient_count == 0 and out.to_check_count == 1 and out.to_check == []
 
 
 # ------------------------------------------------------------------ the next meal, not only tonight

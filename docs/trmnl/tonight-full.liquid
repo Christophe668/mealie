@@ -32,6 +32,7 @@
   .ms-row { display: flex; align-items: flex-start; gap: .5em; margin-top: .35em; }
   .ms-box { flex: none; width: .85em; height: .85em; border: 2.5px solid #000; border-radius: 3px; margin-top: .15em; }
   .ms-box--dashed { border-style: dashed; }
+  .ms-box--check { border-style: dotted; font-size: .7em; line-height: .95em; text-align: center; font-weight: 700; width: 1.2em; height: 1.2em; }
   .ms-row-name { flex: 1; min-width: 0; }
   .ms-row-sub { display: block; font-size: .75em; }
   .ms-row-qty { white-space: nowrap; font-weight: 600; }
@@ -217,11 +218,27 @@
             {%- if item.quantity -%}<span class="ms-row-qty">{{ item.quantity }}</span>{%- endif -%}
           </div>
         {%- endfor -%}
-        {%- if toBuyMore > 0 or toCheckCount > 0 -%}
+        {%- comment -%} `| default: 0`: an older Mealie sends only the count {%- endcomment -%}
+        {%- assign check_rows = toCheck.size | default: 0 -%}
+        {%- if check_rows > 0 -%}
+          <div class="ms-head ms-head--next"><span class="ms-head-title">À vérifier</span><span class="ms-head-count">{{ check_rows }}</span></div>
+          {%- for item in toCheck -%}
+            <div class="ms-row" data-fit-item="1">
+              <span class="ms-box ms-box--check">?</span>
+              <span class="ms-row-name">{{ item.name }}
+                {%- if item.left or item.onList -%}
+                  <span class="ms-row-sub">{% if item.left %}{{ item.left }}{% endif %}{% if item.left and item.onList %}, {% endif %}{% if item.onList %}déjà sur la liste{% endif %}</span>
+                {%- endif -%}
+              </span>
+              {%- if item.quantity -%}<span class="ms-row-qty">{{ item.quantity }}</span>{%- endif -%}
+            </div>
+          {%- endfor -%}
+        {%- endif -%}
+        {%- if toBuyMore > 0 or toCheckCount > check_rows -%}
           <div class="ms-more" style="padding-left: 1.35em;">
             {%- if toBuyMore > 0 -%}+ {{ toBuyMore }} autres{%- endif -%}
-            {%- if toBuyMore > 0 and toCheckCount > 0 -%}, {% endif -%}
-            {%- if toCheckCount > 0 -%}{% if toBuyMore == 0 %}+ {% endif %}{{ toCheckCount }} à vérifier dans la recette{%- endif -%}
+            {%- if toBuyMore > 0 and toCheckCount > check_rows -%}, {% endif -%}
+            {%- if toCheckCount > check_rows -%}{% if toBuyMore == 0 %}+ {% endif %}{{ toCheckCount | minus: check_rows }} à vérifier dans la recette{%- endif -%}
           </div>
         {%- endif -%}
       {%- endif -%}

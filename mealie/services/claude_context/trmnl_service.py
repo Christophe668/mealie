@@ -234,11 +234,11 @@ class TrmnlTonightService(BaseService):
     # ------------------------------------------------------------------ what to buy, what is at home
 
     def _ingredients(self, recipe: Recipe, entry: ReadPlanEntry, today: date) -> dict:
-        """`to_buy`, `to_buy_more`, `at_home`, `ingredient_count` and `to_check_count` for a planned recipe.
+        """`to_buy`, `to_check`, `at_home`, `ingredient_count` and `to_check_count` for a planned recipe.
 
         Uses the recipe page's pantry check, so both always agree, plus whether the pantry holds enough. Anything
-        that can't be judged (a line without a food, units that don't compare, a missing quantity) counts in
-        `to_check_count`, so the screen never says "Rien à acheter" on a guess.
+        that can't be judged (a line without a food, units that don't compare, a missing quantity) goes to
+        `to_check`, by name, so the screen never says "Rien à acheter" on a guess and never hides what to look at.
         """
         assert recipe.id is not None
         scale = entry.recipe_scale
@@ -249,12 +249,13 @@ class TrmnlTonightService(BaseService):
         unmatched = {str(u.food.id): u for u in check.unmatched_ingredients}
         on_list = self._foods_on_list()
 
-        to_check = 0
+        to_check: list[TrmnlToBuy] = []
         lines_by_food: dict[str, list[RecipeIngredient]] = {}
         for line in recipe.recipe_ingredient:
             if line.food is None:
-                if (line.note or line.original_text or line.display or "").strip():
-                    to_check += 1
+                text = (line.note or line.original_text or line.display or "").strip()
+                if text:
+                    to_check.append(TrmnlToBuy(name=text, type=food_type(text, None)))
                 continue
             lines_by_food.setdefault(str(line.food.id), []).append(line)
 
@@ -269,10 +270,11 @@ class TrmnlTonightService(BaseService):
                 if str(item_id) in pantry_by_id
             ]
             if items:
-                uncovered = uncovered_fraction(lines, items, scale)
+                # "sel au goût": no amount asked, so whatever is at home does
+                uncovered = uncovered_fraction(lines, items, scale) if any(line.quantity for line in lines) else 0.0
                 if uncovered is None:
-                    to_check += 1
-                if not uncovered:  # 0.0 covered, None can't tell: at home either way
+                    to_check.append(self._to_buy(food, lines, scale, on_list, left=self._left_unknown(items)))
+                elif uncovered == 0:
                     if any(_counted(item) for item in items):
                         at_home.append(
                             TrmnlAtHome(
@@ -281,15 +283,17 @@ class TrmnlTonightService(BaseService):
                                 type=food_type(food.name, _label(food)),
                             )
                         )
-                    continue
-                to_buy.append(self._to_buy(food, lines, scale, on_list, left=self._left(items)))
+                else:
+                    to_buy.append(self._to_buy(food, lines, scale, on_list, left=self._left(items)))
                 continue
 
             substitutes = self._substitutes(unmatched.get(food_id), pantry)
             uncovered = uncovered_fraction(lines, substitutes, scale) if substitutes else 1.0
-            if not uncovered:  # the substitute is enough (0.0), or can't tell (None)
-                if uncovered is None:
-                    to_check += 1
+            if substitutes and uncovered is None:
+                first = substitutes[0]
+                name = first.food.name if first.food else first.name
+                to_check.append(self._to_buy(food, lines, scale, on_list, left=f"{name} à la place ?"))
+            elif uncovered == 0:  # the substitute is enough
                 first = substitutes[0]
                 name = first.food.name if first.food else first.name
                 if any(_counted(item) for item in substitutes):
@@ -300,17 +304,18 @@ class TrmnlTonightService(BaseService):
                             type=_kind(first),
                         )
                     )
-                continue
-            to_buy.append(self._to_buy(food, lines, scale, on_list))
+            else:
+                to_buy.append(self._to_buy(food, lines, scale, on_list))
 
         # by kind of food, in shopping-aisle order; `sorted` is stable, so the recipe's order stays within a kind
         return {
             "to_buy": sorted(to_buy, key=lambda row: type_rank(row.type)),
             "to_buy_more": 0,
+            "to_check": sorted(to_check, key=lambda row: type_rank(row.type)),
             "at_home": sorted(at_home, key=lambda row: type_rank(row.type)),
             "ingredient_count": len(lines_by_food),
             # a recipe without any ingredient line can't be judged: never "Rien à acheter" for it
-            "to_check_count": to_check if recipe.recipe_ingredient else 1,
+            "to_check_count": len(to_check) if recipe.recipe_ingredient else 1,
         }
 
     def _foods_on_list(self) -> set[str]:
@@ -362,3 +367,9 @@ class TrmnlTonightService(BaseService):
             return None
         text = quantity_text(sum(item.quantity or 0 for item in items), items[0].unit)
         return f"reste {text}" if text else None
+
+    @classmethod
+    def _left_unknown(cls, items: list[PantryItemOut]) -> str:
+        """What the pantry holds of a food the check can't weigh against the recipe: "reste 1 l", else "à la maison,
+        quantité ?" when it is kept without a quantity."""
+        return cls._left(items) or "à la maison, quantité ?"
