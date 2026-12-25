@@ -60,7 +60,7 @@ The connector offers these tools, each behind the permission in brackets:
 - Recipes: `search_recipes`, `get_recipe` (`recipes:read`); `create_recipe`, `update_recipe`, `import_recipe_from_url`, `set_recipe_image` (`recipes:write`).
 - Foods: `search_foods` (`recipes:read`); `create_food` (`recipes:write`).
 - Meal plan: `get_mealplan`, `get_recent_meals` (`recipes:read`); `add_mealplan_entries`, `remove_mealplan_entry` (`mealplan:write`).
-- Shopping: `get_shopping_list` (`recipes:read`); `create_shopping_list_from_mealplan`, `add_shopping_items`, `check_shopping_items` (`shopping:write`).
+- Shopping: `get_shopping_list` (`recipes:read`); `create_shopping_list_from_mealplan`, `add_shopping_items`, `check_shopping_items`, `remove_shopping_items` (`shopping:write`).
 - Pantry: `get_pantry` (`recipes:read`); `update_pantry`, `put_away_shopping_items`, `record_meal_cooked` (`pantry:write`).
 - Feedback: `get_recipe_feedback` (`recipes:read`); `record_recipe_feedback` (`recipes:write`).
 - Household: `get_household_context` (`recipes:read`); `update_household_profile` (`household:write`).

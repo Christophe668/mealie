@@ -13,6 +13,7 @@ from mealie.mcp.tools.shopping import (
     check_shopping_items,
     create_shopping_list_from_mealplan,
     get_shopping_list,
+    remove_shopping_items,
 )
 from mealie.schema.household.group_shopping_list import ShoppingListItemCreate, ShoppingListSave
 from mealie.schema.meal_plan.new_meal import PlanEntryType, SavePlanEntry
@@ -156,6 +157,40 @@ async def test_add_and_check_items(
 
 
 @pytest.mark.asyncio
+async def test_remove_items(monkeypatch: pytest.MonkeyPatch, session: Session, unique_user: TestUser, shopping_list):
+    _as_user(monkeypatch, session, unique_user)
+    lid = str(shopping_list.id)
+    items = {i["note"]: i["id"] for i in (await add_shopping_items(lid, ["lemons", "bin bags", "cumin"]))["items"]}
+
+    # one unknown id: nothing is deleted
+    for bad_id in ("00000000-0000-0000-0000-000000000000", "not-an-id"):
+        with pytest.raises(McpToolError):
+            await remove_shopping_items(lid, [items["lemons"], bad_id])
+    assert len((await get_shopping_list(lid))["items"]) == 3
+
+    # a repeated id counts once
+    result = await remove_shopping_items(lid, [items["lemons"], items["cumin"], items["lemons"]])
+    assert [i["note"] for i in result["items"]] == ["bin bags"]
+    assert len((await remove_shopping_items(lid, []))["items"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_remove_items_drops_unused_recipe_reference(
+    monkeypatch: pytest.MonkeyPatch, session: Session, api_client: TestClient, unique_user: TestUser
+):
+    slug = _recipe_with_ingredients(api_client, unique_user)
+    day = datetime.now().astimezone().date() + timedelta(days=503)
+    _plan(unique_user, day, slug)
+    _as_user(monkeypatch, session, unique_user)
+    created = await create_shopping_list_from_mealplan(day, day)
+
+    partial = await remove_shopping_items(created["id"], [created["items"][0]["id"]])
+    assert [r["recipe_slug"] for r in partial["recipe_references"]] == [slug]
+    empty = await remove_shopping_items(created["id"], [i["id"] for i in partial["items"]])
+    assert empty["items"] == [] and empty["recipe_references"] == []
+
+
+@pytest.mark.asyncio
 async def test_get_default_list_is_most_recent(
     monkeypatch: pytest.MonkeyPatch, session: Session, unique_user: TestUser, shopping_lists
 ):
@@ -189,6 +224,10 @@ async def test_other_household_list_is_not_accessible(
         await get_shopping_list(str(other.id))
     with pytest.raises(McpToolError):
         await check_shopping_items(str(shopping_list.id), [str(item.id)])
+    with pytest.raises(McpToolError):
+        await remove_shopping_items(str(shopping_list.id), [str(item.id)])
+    with pytest.raises(McpToolError):
+        await remove_shopping_items(str(other.id), [str(item.id)])
     with pytest.raises(McpToolError):
         await add_shopping_items(str(other.id), ["x"])
 

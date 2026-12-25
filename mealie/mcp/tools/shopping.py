@@ -169,6 +169,20 @@ def check_shopping_items_impl(
     return _list_dict(ctx, _load_list(ctx, list_id))
 
 
+def remove_shopping_items_impl(ctx: McpContext, list_id: str, item_ids: list[str]) -> dict[str, Any]:
+    shopping_list = _load_list(ctx, list_id)
+    to_delete: list[UUID] = []
+    # every id is checked before anything is deleted, so a wrong id leaves the list untouched
+    for item_id in item_ids:
+        item = ctx.repos.group_shopping_list_item.get_one(_parse_id("shopping_list_item", item_id))
+        if item is None or item.shopping_list_id != shopping_list.id:
+            raise not_found("shopping_list_item", item_id)
+        to_delete.append(item.id)
+    if to_delete:
+        ShoppingListService(ctx.repos).bulk_delete_items(to_delete)
+    return _list_dict(ctx, _load_list(ctx, list_id))
+
+
 @mcp_server.tool()
 @require_scope("recipes:read")
 async def get_shopping_list(list_id: str | None = None) -> dict[str, Any]:
@@ -205,3 +219,12 @@ async def check_shopping_items(list_id: str, item_ids: list[str], checked: bool 
     """Check (or with checked=false, uncheck) items on a shopping list by item id (from
     get_shopping_list). Unknown ids fail the whole call. Returns the updated list."""
     return await run_in_context(check_shopping_items_impl, list_id, item_ids, checked)
+
+
+@mcp_server.tool()
+@require_scope("shopping:write")
+async def remove_shopping_items(list_id: str, item_ids: list[str]) -> dict[str, Any]:
+    """Permanently delete items from a shopping list by item id (from get_shopping_list), e.g. duplicates or
+    things no longer wanted. For something that was bought, use check_shopping_items instead. Unknown ids fail
+    the whole call and delete nothing. Returns the updated list."""
+    return await run_in_context(remove_shopping_items_impl, list_id, item_ids)
