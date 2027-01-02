@@ -5,77 +5,71 @@ import type { BarBottleOut } from "~/lib/api/types/household";
 
 vi.mock("~/composables/api", () => ({ useStaticRoutes: () => ({ bottleSmallImage: (id: string, version: string) => `/${id}?${version}` }) }));
 
-const stubs = { "v-icon": { template: "<i class=\"v-icon\" aria-hidden=\"true\" />" } };
-const gin: BarBottleOut = { id: "gin", groupId: "g", householdId: "h", name: "Tanqueray", kind: "gin", level: "full", openedOn: "2026-10-21" };
-const rum: BarBottleOut = { id: "rum", groupId: "g", householdId: "h", name: "Havana Club 3", kind: "rum", level: "out" };
+const base = { groupId: "g", householdId: "h" };
+const gin: BarBottleOut = { ...base, id: "gin", name: "Tanqueray", kind: "gin", level: "full" };
+const campari: BarBottleOut = { ...base, id: "campari", name: "Campari", kind: "campari", level: "low" };
+const rum: BarBottleOut = { ...base, id: "rum", name: "Havana Club 3", kind: "rum", level: "out" };
 
-function render(bottles = [gin, rum]) {
+function render(bottles = [gin, campari, rum]) {
   return mount(BarBottleList, {
-    props: { bottles, today: new Date(2026, 9, 24) },
-    global: { stubs },
+    props: { bottles },
+    global: { stubs: { "v-icon": { template: "<i class=\"v-icon\" aria-hidden=\"true\" />" } } },
     attachTo: document.body,
   });
 }
+const tiles = (wrapper: ReturnType<typeof render>) => wrapper.findAll("li button").map(b => b.text());
+const chip = (wrapper: ReturnType<typeof render>, label: string) => wrapper.findAll("[aria-pressed]").find(c => c.text().startsWith(label))!;
 
 afterEach(() => {
   document.body.innerHTML = "";
 });
 
 describe("BarBottleList", () => {
-  test("lists bottles under their kind with the level and when they were opened", () => {
+  test("shows bottles under their family, and only the level worth knowing", () => {
     const wrapper = render();
 
-    expect(wrapper.findAll("h2").map(h => h.text())).toEqual(["gin", "Finished 1"]);
-    const row = wrapper.find("li").text();
-    expect(row).toContain("Tanqueray");
-    expect(row).toContain("Full");
-    expect(row).toContain("Opened 3 days ago");
-  });
-
-  test("finished bottles are folded away and say what they are", async () => {
-    const wrapper = render();
-    const fold = wrapper.find("button[aria-expanded]:not([aria-haspopup])");
-
-    expect(fold.text()).toContain("Finished");
-    expect(wrapper.text()).not.toContain("Havana Club 3");
-    await fold.trigger("click");
-    expect(fold.attributes("aria-expanded")).toBe("true");
-    expect(wrapper.text()).toContain("Havana Club 3");
-    expect(wrapper.text()).toContain("rum");
+    expect(wrapper.findAll("h2").map(h => h.text())).toEqual(["Gin", "Wines and aperitifs", "Finished 1"]);
+    expect(tiles(wrapper)).toEqual(["Tanqueray", "CampariLow"]);
   });
 
   test("shows the bottle's photo, or a bottle icon when there is none", () => {
     const wrapper = render([{ ...gin, image: "v1" }, { ...gin, id: "other", name: "Zuidam" }]);
-    const [withPhoto, without] = wrapper.findAll("li .bottle-row__main");
+    const [withPhoto, without] = wrapper.findAll("li button");
 
     expect(withPhoto!.find("img").attributes("src")).toBe("/gin?v1");
     expect(without!.find("img").exists()).toBe(false);
-    expect(without!.find(".bottle-row__photo .v-icon").exists()).toBe(true);
+    expect(without!.find(".v-icon").exists()).toBe(true);
   });
 
-  test("tapping the row edits the bottle", async () => {
+  test("tapping a bottle opens it", async () => {
     const wrapper = render();
 
     await wrapper.find("li button").trigger("click");
-    expect(wrapper.emitted("edit")).toEqual([[gin]]);
+    expect(wrapper.emitted("open")).toEqual([[gin]]);
   });
 
-  test.each([
-    ["Full", "level", [gin, "full"]],
-    ["Low", "level", [gin, "low"]],
-    ["Finished", "level", [gin, "out"]],
-    ["Opened today", "opened", [gin]],
-    ["Remove", "remove", [gin]],
-  ])("the menu button offers %s", async (label, event, payload) => {
-    const wrapper = render([gin]);
-    const trigger = wrapper.find("button[aria-label='Actions for Tanqueray']");
-    expect(trigger.exists()).toBe(true);
+  test("chips narrow the list to a family or to what runs low", async () => {
+    const wrapper = render();
+    expect(wrapper.findAll("[aria-pressed]").map(c => c.text())).toEqual(["All 2", "Running low 1", "Gin 1", "Wines and aperitifs 1"]);
 
-    await trigger.trigger("click");
-    const entries = wrapper.findAll("[role=menu] button");
-    expect(entries.map(e => e.text().trim())).toEqual(["Full", "Low", "Finished", "Opened today", "Remove"]);
-    await entries.find(e => e.text().trim() === label)!.trigger("click");
+    await chip(wrapper, "Gin").trigger("click");
+    expect(tiles(wrapper)).toEqual(["Tanqueray"]);
+    await chip(wrapper, "Running low").trigger("click");
+    expect(tiles(wrapper)).toEqual(["CampariLow"]);
 
-    expect(wrapper.emitted(event)).toEqual([payload]);
+    // The last low bottle was refilled: its chip goes, and everything is back.
+    await wrapper.setProps({ bottles: [gin, { ...campari, level: "full" }] });
+    expect(tiles(wrapper)).toEqual(["Tanqueray", "Campari"]);
+  });
+
+  test("a search looks everywhere, finished bottles included, and says when nothing matches", async () => {
+    const wrapper = render();
+    await chip(wrapper, "Gin").trigger("click");
+
+    await wrapper.find("input[type=search]").setValue("havana");
+    expect(tiles(wrapper)).toEqual(["Havana Club 3"]);
+
+    await wrapper.find("input[type=search]").setValue("zzz");
+    expect(wrapper.text()).toContain("No bottle matches.");
   });
 });

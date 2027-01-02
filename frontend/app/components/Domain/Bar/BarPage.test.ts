@@ -9,12 +9,19 @@ vi.mock("~/composables/use-bar", () => ({ useBar: () => bar.current }));
 vi.mock("~/composables/api", () => ({ useStaticRoutes: () => ({ cocktailSmallImage: () => "", bottleSmallImage: () => "" }) }));
 vi.mock("~/composables/use-toast", () => ({ alert: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }));
 
+vi.mock("vuetify", () => ({ useDisplay: () => ({ mobile: ref(false) }) }));
+vi.mock("vuetify/components", () => {
+  const dialog = { props: ["modelValue"], template: "<div v-if=\"modelValue\"><slot /></div>" };
+  return { VDialog: dialog, VBottomSheet: dialog };
+});
+
 const gin: BarBottleOut = { id: "gin", groupId: "g", householdId: "h", name: "Tanqueray", kind: "gin", level: "full" };
 const negroni = {
   id: "n", groupId: "g", householdId: "h", name: "Negroni", status: "ready", missing: [], ingredients: [{ name: "gin", available: true }],
 } as BarCocktailOut;
 const route = reactive({ path: "/household/bar", params: {}, query: {} as Record<string, string> });
 const push = vi.fn();
+const replace = vi.fn();
 
 function fakeBar() {
   return {
@@ -55,7 +62,7 @@ beforeEach(() => {
   vi.stubGlobal("definePageMeta", () => {});
   vi.stubGlobal("useSeoMeta", () => {});
   vi.stubGlobal("useRoute", () => route);
-  vi.stubGlobal("useRouter", () => ({ push, replace: vi.fn() }));
+  vi.stubGlobal("useRouter", () => ({ push, replace }));
   vi.stubGlobal("useState", (_key: string, init: () => unknown) => ref(init()));
 });
 
@@ -81,8 +88,8 @@ describe("bar page: bottles", () => {
     const { alert } = await import("~/composables/use-toast");
     const wrapper = await render();
 
-    await wrapper.find("[aria-haspopup=menu]").trigger("click");
-    await wrapper.findAll("[role=menu] button").find(b => b.text().trim() === "Remove")!.trigger("click");
+    await wrapper.find("li button").trigger("click");
+    await wrapper.findAll("button").find(b => b.text().trim() === "Remove")!.trigger("click");
     await flushPromises();
     expect(bar.current.removeBottle).toHaveBeenCalledWith("gin");
 
@@ -91,6 +98,27 @@ describe("bar page: bottles", () => {
     options!.action!.onClick();
     options!.action!.onClick();
     expect(bar.current.restoreBottle).toHaveBeenCalledExactlyOnceWith(gin);
+  });
+
+  test("a bottle's sheet follows its saved level", async () => {
+    bar.current.setLevel.mockImplementation((id: string, level: string) => {
+      bar.current.bottles.value = [{ ...gin, id, level }];
+    });
+    const wrapper = await render();
+    await wrapper.find("li button").trigger("click");
+
+    const low = () => wrapper.findAll("[aria-pressed]").find(b => b.text() === "Low")!;
+    await low().trigger("click");
+    expect(bar.current.setLevel).toHaveBeenCalledWith("gin", "low");
+    expect(low().attributes("aria-pressed")).toBe("true");
+  });
+
+  test("?add=1 opens the form for a new bottle", async () => {
+    route.query = { tab: "bottles", add: "1" };
+    const wrapper = await render();
+
+    expect(wrapper.find("form h2").text()).toBe("Add a bottle");
+    expect(replace).toHaveBeenCalledWith({ query: { tab: "bottles", add: undefined } });
   });
 
   test("an empty bar offers to add the first bottle", async () => {

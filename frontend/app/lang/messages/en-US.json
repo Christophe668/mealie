@@ -1391,7 +1391,9 @@
     "theme-dark": "Dark theme",
     "theme-auto": "Match system theme",
     "display-settings": "Language and theme",
-    "household": "Household"
+    "household": "Household",
+    "today-short": "Today",
+    "add-bottle": "Add a bottle"
   },
   "home-today": {
     "tonight": "Tonight",
@@ -1911,7 +1913,20 @@
     "back-to-bar": "Back to the bar",
     "delete-title": "Delete {name}?",
     "delete-text": "The cocktail and its photo are deleted for good.",
-    "deleted": "{name} deleted"
+    "deleted": "{name} deleted",
+    "search-bottles": "Search bottles",
+    "no-bottle-match": "No bottle matches.",
+    "all": "All",
+    "running-low": "Running low",
+    "family": {
+      "gin": "Gin",
+      "rum": "Rum",
+      "whisky": "Whisky",
+      "spirit": "Other spirits",
+      "wine": "Wines and aperitifs",
+      "liqueur": "Liqueurs",
+      "mixer": "Syrups and bitters"
+    }
   },
   "household-profile": {
     "title": "Household",

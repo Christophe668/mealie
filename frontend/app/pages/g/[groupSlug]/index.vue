@@ -46,13 +46,6 @@
       @move="moveEntry"
     />
 
-    <!-- The phone's tab bar has no room for Bar; on desktop it is in the rail. -->
-    <NuxtLink to="/household/bar" class="home__review-link home__bar-link ds-focus ds-mobile-only">
-      <DsIcon name="glassCocktail" :size="18" />
-      <span>{{ $t("app-shell.bar") }}</span>
-      <DsIcon name="chevronRight" :size="18" class="home__review-chevron" />
-    </NuxtLink>
-
     <HomeRecipeShelf
       :title="$t('home-today.make-again')"
       :recipes="makeAgain"
@@ -197,10 +190,6 @@ onMounted(() => {
 
 .home__review-link:hover {
   border-color: var(--ds-text-2);
-}
-
-.home__bar-link {
-  margin-top: calc(var(--ds-space) * 2);
 }
 
 .home__review-chevron {

@@ -32,7 +32,7 @@ defineProps<{
   z-index: 1005;
   display: flex;
   align-items: center;
-  gap: calc(var(--ds-space) * 0.5);
+  gap: 2px;
   padding: calc(var(--ds-space) * 0.75);
   border: 1px solid var(--ds-border);
   border-radius: var(--ds-radius-card);
@@ -47,8 +47,9 @@ defineProps<{
   flex-direction: column;
   align-items: center;
   gap: calc(var(--ds-space) * 0.25);
-  min-width: 0;
-  padding: calc(var(--ds-space) * 0.75) 2px;
+  /* A short label ("Bar") still gets a tab a thumb can hit. */
+  min-width: 40px;
+  padding: calc(var(--ds-space) * 0.75) 1px;
   border-radius: var(--ds-radius-ctl);
   color: var(--ds-text-2);
   font-size: 0.75rem;

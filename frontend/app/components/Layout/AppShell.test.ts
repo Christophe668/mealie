@@ -143,13 +143,14 @@ describe("AppShell", () => {
     expect(link(wrapper, ".ds-rail", "Shop").attributes("aria-current")).toBeUndefined();
   });
 
-  test("Bar is in the rail only, marked on its pages, where the floating add button makes room", async () => {
+  test("Bar is a destination on desktop and phone, marked on its pages, where the floating add button makes room", async () => {
     route.path = "/household/bar/abc";
     const wrapper = render();
 
     expect(link(wrapper, ".ds-rail", "Bar").attributes("href")).toBe("/household/bar");
     expect(link(wrapper, ".ds-rail", "Bar").attributes("aria-current")).toBe("page");
-    expect(wrapper.findAll(".ds-tabbar a").map(a => a.text().trim())).toEqual(["Today", "Recipes", "Plan", "Shop", "Pantry"]);
+    expect(link(wrapper, ".ds-tabbar", "Bar").attributes("href")).toBe("/household/bar");
+    expect(link(wrapper, ".ds-tabbar", "Bar").attributes("aria-current")).toBe("page");
     expect(wrapper.find(".ds-shell__fab").exists()).toBe(false);
   });
 
@@ -160,12 +161,12 @@ describe("AppShell", () => {
     expect(wrapper.findAll("a").map(a => a.attributes("href"))).not.toContain("/household/bar");
   });
 
-  test("the tab bar carries the five primary destinations, Pantry included", async () => {
+  test("the tab bar carries the six primary destinations", async () => {
     route.path = "/household/pantry";
     const wrapper = render();
 
     const labels = wrapper.findAll(".ds-tabbar a").map(a => a.text().trim());
-    expect(labels).toEqual(["Today", "Recipes", "Plan", "Shop", "Pantry"]);
+    expect(labels).toEqual(["Today", "Recipes", "Plan", "Shop", "Pantry", "Bar"]);
     expect(link(wrapper, ".ds-tabbar", "Pantry").attributes("href")).toBe("/household/pantry");
     expect(link(wrapper, ".ds-tabbar", "Pantry").attributes("aria-current")).toBe("page");
   });
@@ -250,6 +251,7 @@ describe("AppShell", () => {
       "Add to plan",
       "Add to shopping list",
       "Add to pantry",
+      "Add a bottle",
     ]);
     expect(items.map(i => i.attributes("href"))).toEqual([
       "/g/home/r/create/url",
@@ -257,6 +259,7 @@ describe("AppShell", () => {
       "/household/mealplan/planner/view",
       "/shopping-lists",
       "/household/pantry?add=1",
+      "/household/bar?tab=bottles&add=1",
     ]);
     expect(document.activeElement).toBe(items[0]!.element);
 
@@ -275,7 +278,7 @@ describe("AppShell", () => {
     expect(document.activeElement).toBe(items[1]!.element);
     await menu.trigger("keydown", { key: "ArrowUp" });
     await menu.trigger("keydown", { key: "ArrowUp" });
-    expect(document.activeElement).toBe(items[4]!.element);
+    expect(document.activeElement).toBe(items.at(-1)!.element);
   });
 
   test("visitors see neither household pages nor the add button", () => {
@@ -305,6 +308,7 @@ describe("AppShell", () => {
       "Add to plan",
       "Add to shopping list",
       "Add to pantry",
+      "Add a bottle",
     ]);
   });
 
@@ -337,7 +341,7 @@ describe("AppShell", () => {
 
     await wrapper.find(".ds-shell__fab button[aria-haspopup=menu]").trigger("click");
     const hrefs = wrapper.findAll("[role=menuitem]").map(i => i.attributes("href"));
-    expect(hrefs).toEqual(["/household/mealplan/planner/view", "/shopping-lists", "/household/pantry?add=1"]);
+    expect(hrefs).toEqual(["/household/mealplan/planner/view", "/shopping-lists", "/household/pantry?add=1", "/household/bar?tab=bottles&add=1"]);
     expect(link(wrapper, ".ds-rail", "Today").attributes("aria-current")).toBe("page");
   });
 

@@ -1,7 +1,7 @@
 import type { BarCocktailOut, BarIngredientOut, CocktailStatus } from "~/lib/api/types/household";
 
 /** Lower case, no accents: "creme" finds "Crème de cassis". */
-function plain(text: string) {
+export function plain(text: string) {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase();
 }
 

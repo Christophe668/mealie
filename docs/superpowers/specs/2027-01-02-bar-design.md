@@ -178,3 +178,11 @@ A bottle can have one photo, stored and served like a cocktail's.
 - MCP: `update_bar_bottles` takes `image_url` in `add` and `update` entries (null removes the photo), at most 10 per call. Every picture is downloaded and checked before anything is written. `get_bar` gives `has_image`. No new tool, so an open connection can use it without reloading its tool list.
 - UI: the bottle row shows the whole bottle, never cropped, on white, or a bottle icon. `BarPhotoField` is the photo field of both the bottle and the cocktail form, now with a preview. On a phone the file button offers the camera.
 - Undo after Remove brings the photo back: the page reads it before the bottle is deleted.
+
+## 12. Easier to reach and to manage (2027-01-02)
+
+Replaces the navigation and bottle list of § 7.
+
+- **Navigation:** Bar is the sixth tab on phones, so it is one tap from anywhere; the link on Today is gone. To make room at 360 px the first tab reads "Accueil" in French. The "+" menu has "Add a bottle" (`/household/bar?tab=bottles&add=1`).
+- **Bottles** are a photo grid by family (gin, rum, whisky, other spirits, wines and aperitifs, liqueurs, syrups and bitters), with a search and chips for one family or for what runs low. Kinds are too many to browse by: about 35 for 52 bottles. The family is worked out from the kind (`frontend/app/lib/bar/bottles.ts`), not stored; an unknown kind counts as a liqueur. Searching "rhum" also finds "aged rum", through the family's name.
+- **Tapping a bottle** opens a sheet: level in one tap, Opened today, Edit, Remove. The form is one step further.

@@ -1,5 +1,5 @@
 <template>
-  <div class="bar-page">
+  <div class="bar-page" :class="{ 'bar-page--bottles': tab === 'bottles' }">
     <!-- Polite announcements: loading, then nothing once the bar is on screen. -->
     <p class="bar-page__sr" role="status">
       {{ loading && !bottles.length && !cocktails.length ? $t("bar.loading") : "" }}
@@ -78,11 +78,7 @@
       <BarBottleList
         v-if="bottles.length"
         :bottles="bottles"
-        :today="today"
-        @edit="openBottle"
-        @level="(bottle, level) => setLevel(bottle.id, level)"
-        @opened="bottle => markOpened(bottle.id)"
-        @remove="remove"
+        @open="showBottle"
       />
       <DsEmpty
         v-else-if="!loading && !failed"
@@ -92,6 +88,15 @@
       />
     </template>
 
+    <BarBottleSheet
+      v-model="sheet.open"
+      :bottle="shownBottle"
+      :today="today"
+      @edit="openBottle"
+      @level="(bottle, level) => setLevel(bottle.id, level)"
+      @opened="bottle => markOpened(bottle.id)"
+      @remove="remove"
+    />
     <BarBottleDialog
       v-model="bottleEditor.open"
       :bottle="bottleEditor.bottle"
@@ -109,6 +114,7 @@ import DsEmpty from "~/components/Design/DsEmpty.vue";
 import DsIcon from "~/components/Design/DsIcon.vue";
 import BarBottleDialog from "~/components/Domain/Bar/BarBottleDialog.vue";
 import BarBottleList from "~/components/Domain/Bar/BarBottleList.vue";
+import BarBottleSheet from "~/components/Domain/Bar/BarBottleSheet.vue";
 import BarCocktailDialog from "~/components/Domain/Bar/BarCocktailDialog.vue";
 import BarCocktailList from "~/components/Domain/Bar/BarCocktailList.vue";
 import BarImportDialog from "~/components/Domain/Bar/BarImportDialog.vue";
@@ -177,12 +183,34 @@ function openImported(cocktail: BarCocktailOut, alreadyThere: boolean) {
 // =====================================================
 // Bottles
 
+// By id, so the sheet shows each change as soon as it is saved.
+const sheet = reactive({ open: false, id: "" });
+const shownBottle = computed(() => bottles.value.find(bottle => bottle.id === sheet.id) ?? null);
+
+function showBottle(bottle: BarBottleOut) {
+  sheet.id = bottle.id;
+  sheet.open = true;
+}
+
 const bottleEditor = reactive({ open: false, bottle: null as BarBottleOut | null });
 
 function openBottle(bottle: BarBottleOut | null) {
   bottleEditor.bottle = bottle;
   bottleEditor.open = true;
 }
+
+// "?add=1" (the "+" menu's "Add a bottle") opens the form, also when already on the page.
+watch(
+  () => route.query.add,
+  (value) => {
+    if (value) {
+      openBottle(null);
+      // Drop the flag, so choosing it again opens the form again.
+      router.replace({ query: { ...route.query, add: undefined } });
+    }
+  },
+  { immediate: true },
+);
 
 async function saveBottle(data: BarBottleCreate, photo: PhotoChange) {
   const { bottle } = bottleEditor;
@@ -217,6 +245,10 @@ async function remove(bottle: BarBottleOut) {
   flex-direction: column;
   gap: calc(var(--ds-space) * 2);
   max-width: 760px;
+}
+
+.bar-page--bottles {
+  max-width: none;
 }
 
 .bar-page__sr {

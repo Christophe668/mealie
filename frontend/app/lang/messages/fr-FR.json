@@ -1391,7 +1391,9 @@
     "theme-dark": "Thème sombre",
     "theme-auto": "Thème du système",
     "display-settings": "Langue et thème",
-    "household": "Foyer"
+    "household": "Foyer",
+    "today-short": "Accueil",
+    "add-bottle": "Ajouter une bouteille"
   },
   "home-today": {
     "tonight": "Ce soir",
@@ -1911,7 +1913,20 @@
     "back-to-bar": "Retour au bar",
     "delete-title": "Supprimer {name} ?",
     "delete-text": "Le cocktail et sa photo sont supprimés définitivement.",
-    "deleted": "{name} supprimé"
+    "deleted": "{name} supprimé",
+    "search-bottles": "Chercher une bouteille",
+    "no-bottle-match": "Aucune bouteille ne correspond.",
+    "all": "Toutes",
+    "running-low": "Bientôt vides",
+    "family": {
+      "gin": "Gin",
+      "rum": "Rhum",
+      "whisky": "Whisky",
+      "spirit": "Autres alcools",
+      "wine": "Vins et apéritifs",
+      "liqueur": "Liqueurs",
+      "mixer": "Sirops et bitters"
+    }
   },
   "household-profile": {
     "title": "Foyer",

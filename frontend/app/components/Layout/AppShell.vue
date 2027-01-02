@@ -9,7 +9,7 @@
         class="ds-desktop-only"
         :brand-name="brandName"
         :home-to="todayPath"
-        :items="railItems"
+        :items="primaryItems"
         :secondary-items="secondaryItems"
         :user-name="loggedIn ? auth.user.value?.fullName || '' : undefined"
         :user-items="userItems"
@@ -45,7 +45,7 @@
       :items="primaryItems"
     />
 
-    <!-- Mobile create menu: floats above the tab bar, which keeps its width for the five destinations. -->
+    <!-- Mobile create menu: floats above the tab bar, which keeps its width for the six destinations. -->
     <AppShellMenu
       v-if="showFab"
       class="ds-shell__fab ds-mobile-only"
@@ -138,6 +138,7 @@ const primaryItems = computed<AppShellNavItem[]>(() => {
     {
       key: "today",
       label: i18n.t("app-shell.today"),
+      shortLabel: i18n.t("app-shell.today-short"),
       to: todayPath.value,
       icon: "home",
       active: currentPath.value === todayPath.value,
@@ -160,22 +161,12 @@ const primaryItems = computed<AppShellNavItem[]>(() => {
     {
       key: "pantry",
       label: i18n.t("app-shell.pantry"),
-      // The mobile tab bar's five tabs share a 360 px phone: "Garde-manger" would not fit.
+      // The mobile tab bar's six tabs share a 360 px phone: "Garde-manger" would not fit.
       shortLabel: i18n.t("app-shell.pantry-short"),
       to: PANTRY_PATH,
       icon: "fridgeOutline",
       active: isUnder(PANTRY_PATH),
     },
-  ];
-});
-
-/** The rail has room for Bar; on phones the tab bar stays at five and Today links to it. */
-const railItems = computed<AppShellNavItem[]>(() => {
-  if (!isOwnGroup.value) {
-    return primaryItems.value;
-  }
-  return [
-    ...primaryItems.value,
     { key: "bar", label: i18n.t("app-shell.bar"), to: BAR_PATH, icon: "glassCocktail", active: isUnder(BAR_PATH) },
   ];
 });
@@ -221,6 +212,7 @@ const addItems = computed<AppShellMenuItem[]>(() => {
     { key: "plan", label: i18n.t("app-shell.add-to-plan"), to: PLAN_PATH, icon: "calendar" },
     { key: "list", label: i18n.t("app-shell.add-to-shopping-list"), to: SHOP_PATH, icon: "formatListCheck" },
     { key: "pantry", label: i18n.t("app-shell.add-to-pantry"), to: `${PANTRY_PATH}?add=1`, icon: "fridgeOutline" },
+    { key: "bottle", label: i18n.t("app-shell.add-bottle"), to: `${BAR_PATH}?tab=bottles&add=1`, icon: "bottle" },
   );
   return items;
 });
