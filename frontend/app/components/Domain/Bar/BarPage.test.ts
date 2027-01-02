@@ -6,7 +6,7 @@ import type { BarBottleOut, BarCocktailOut } from "~/lib/api/types/household";
 // The page wires the bar composable to the Bar components; the composable is a stand-in here.
 const bar = vi.hoisted(() => ({ current: null as any }));
 vi.mock("~/composables/use-bar", () => ({ useBar: () => bar.current }));
-vi.mock("~/composables/api", () => ({ useStaticRoutes: () => ({ cocktailSmallImage: () => "" }) }));
+vi.mock("~/composables/api", () => ({ useStaticRoutes: () => ({ cocktailSmallImage: () => "", bottleSmallImage: () => "" }) }));
 vi.mock("~/composables/use-toast", () => ({ alert: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }));
 
 const gin: BarBottleOut = { id: "gin", groupId: "g", householdId: "h", name: "Tanqueray", kind: "gin", level: "full" };

@@ -66,6 +66,16 @@ class HouseholdBarController(BaseUserController):
         with _service_errors():
             return self.service.remove_bottle(bottle_id)
 
+    @router.put("/bottles/{bottle_id}/image", response_model=BarBottleOut)
+    def update_bottle_image(self, bottle_id: UUID4, image: bytes = File(...), extension: str = Form(...)):
+        with _service_errors():
+            return self.service.set_bottle_image(bottle_id, image, extension)
+
+    @router.delete("/bottles/{bottle_id}/image", response_model=BarBottleOut)
+    def delete_bottle_image(self, bottle_id: UUID4):
+        with _service_errors():
+            return self.service.remove_bottle_image(bottle_id)
+
     @router.get("/cocktails", response_model=list[BarCocktailOut])
     def get_cocktails(self):
         return self.service.list_cocktails()

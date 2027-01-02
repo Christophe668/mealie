@@ -8,6 +8,7 @@ class AppDirectories:
         self.USER_DIR = data_dir.joinpath("users")
         self.RECIPE_DATA_DIR = data_dir.joinpath("recipes")
         self.COCKTAIL_DATA_DIR = data_dir.joinpath("cocktails")
+        self.BOTTLE_DATA_DIR = data_dir.joinpath("bottles")
         self.TEMPLATE_DIR = data_dir.joinpath("templates")
 
         self.GROUPS_DIR = self.DATA_DIR.joinpath("groups")
@@ -32,6 +33,7 @@ class AppDirectories:
             self.TEMPLATE_DIR,
             self.RECIPE_DATA_DIR,
             self.COCKTAIL_DATA_DIR,
+            self.BOTTLE_DATA_DIR,
             self.USER_DIR,
         ]
 

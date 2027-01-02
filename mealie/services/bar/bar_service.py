@@ -17,7 +17,7 @@ from mealie.schema.household.bar import (
 )
 from mealie.services._base_service import BaseService
 
-from .image_service import CocktailImageService
+from .image_service import BottleImageService, CocktailImageService
 from .matching import available_keys, match_cocktail
 
 
@@ -64,12 +64,28 @@ class BarService(BaseService):
         return self.repos.bar_bottles.create(data)
 
     def update_bottle(self, bottle_id: UUID4, data: BarBottleUpdate) -> BarBottleOut:
+        """Replaces every field; the photo stays."""
         self.get_bottle(bottle_id)
         return self.repos.bar_bottles.update(bottle_id, data)
 
     def remove_bottle(self, bottle_id: UUID4) -> BarBottleOut:
         self.get_bottle(bottle_id)
-        return self.repos.bar_bottles.delete(bottle_id)
+        bottle = self.repos.bar_bottles.delete(bottle_id)
+        BottleImageService(bottle_id).delete_all_data()
+        return bottle
+
+    def set_bottle_image(self, bottle_id: UUID4, content: bytes, extension: str) -> BarBottleOut:
+        """Replaces the photo. Raises `BadPhotoError`, keeping the current one, when it can't be read."""
+        self.get_bottle(bottle_id)
+        normalized = check_photo(content, extension)
+        BottleImageService(bottle_id).write_image(content, normalized)
+        return self.repos.bar_bottles.update(bottle_id, {"image": cache.new_key()})
+
+    def remove_bottle_image(self, bottle_id: UUID4) -> BarBottleOut:
+        self.get_bottle(bottle_id)
+        bottle = self.repos.bar_bottles.update(bottle_id, {"image": None})
+        BottleImageService(bottle_id).delete_image()
+        return bottle
 
     # ---------------------------------------------------------------- cocktails
 
@@ -118,7 +134,7 @@ class BarService(BaseService):
         CocktailImageService(cocktail_id).delete_all_data()
         return cocktail
 
-    # ------------------------------------------------------------------- photos
+    # ---------------------------------------------------------- cocktail photos
 
     def set_image(self, cocktail_id: UUID4, content: bytes, extension: str) -> BarCocktailOut:
         """Replaces the photo. Raises `BadPhotoError`, keeping the current one, when it can't be read."""

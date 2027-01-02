@@ -1855,6 +1855,7 @@
     "choose-photo": "Choisir une photo",
     "change-photo": "Changer la photo",
     "remove-photo": "Retirer la photo",
+    "bottle-photo-failed": "La bouteille est enregistrée, mais pas sa photo.",
     "photo-failed": "Le cocktail est enregistré, mais pas sa photo.",
     "ingredients": "Ingrédients",
     "for-one-drink": "Pour un verre",

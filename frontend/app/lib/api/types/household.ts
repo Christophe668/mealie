@@ -49,6 +49,7 @@ export interface BarBottleOut {
   level: BottleLevel;
   openedOn?: string | null;
   note?: string | null;
+  image?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
 }

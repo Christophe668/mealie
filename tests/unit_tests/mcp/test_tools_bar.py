@@ -27,7 +27,7 @@ from mealie.pkgs import safehttp
 from mealie.pkgs.safehttp import FetchResult
 from mealie.schema.household.bar import BarBottleCreate, BarCocktailCreate, BarIngredientIn, BottleLevel
 from mealie.services.bar.bar_service import BarService
-from mealie.services.bar.image_service import CocktailImageService
+from mealie.services.bar.image_service import BottleImageService, CocktailImageService
 from mealie.services.scraper import recipe_scraper
 from tests.integration_tests.user_household_tests.test_bar_routes import _png
 from tests.utils.fixture_schemas import TestUser
@@ -89,10 +89,91 @@ async def test_get_bar_shape(monkeypatch: pytest.MonkeyPatch, session: Session, 
                 "opened_on": "2026-10-19",
                 "days_since_opened": 5,
                 "note": "Top shelf",
+                "has_image": False,
             }
         ],
         "cocktails": [{"id": cocktail_id, "name": "Negroni", "status": "almost", "missing": ["Campari"]}],
     }
+
+
+@pytest.mark.asyncio
+async def test_bottle_images(monkeypatch: pytest.MonkeyPatch, session: Session, unique_user_fn_scoped: TestUser):
+    user = unique_user_fn_scoped
+    bottle_id = _bottle(user, note="Top shelf")
+    _as_user(monkeypatch, session, user)
+    _serve_image(monkeypatch, _png())
+
+    result = await update_bar_bottles(
+        add=[{"name": "Campari", "kind": "bitter", "image_url": IMAGE_URL}, {"name": "Aperol", "kind": "aperitif"}],
+        update=[{"id": bottle_id, "image_url": IMAGE_URL}],
+    )
+    bottles = {bottle["name"]: bottle for bottle in result["bottles"]}
+    assert {name: bottle["has_image"] for name, bottle in bottles.items()} == {
+        "Aperol": False,
+        "Campari": True,
+        "Tanqueray": True,
+    }
+    assert bottles["Tanqueray"]["note"] == "Top shelf"
+    assert "warnings" not in result
+
+    kept = await update_bar_bottles(update=[{"id": bottle_id, "level": "low"}])
+    assert next(b for b in kept["bottles"] if b["id"] == bottle_id)["has_image"] is True
+    cleared = await update_bar_bottles(update=[{"id": bottle_id, "image_url": None}])
+    assert next(b for b in cleared["bottles"] if b["id"] == bottle_id)["has_image"] is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("content, content_type", [(None, ""), (b"<html>", "text/html"), (_png()[:60], "image/png")])
+async def test_bad_bottle_image_saves_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+    session: Session,
+    unique_user_fn_scoped: TestUser,
+    content: bytes | None,
+    content_type: str,
+):
+    user = unique_user_fn_scoped
+    bottle_id = _bottle(user)
+    _as_user(monkeypatch, session, user)
+    _serve_image(monkeypatch, content, content_type)
+    before = await get_bar()
+
+    with pytest.raises(McpToolError, match=r"update\[0\].*Nothing was saved"):
+        await update_bar_bottles(
+            add=[{"name": "Campari", "kind": "bitter"}],
+            update=[{"id": bottle_id, "level": "out", "image_url": IMAGE_URL}],
+        )
+    with pytest.raises(McpToolError, match=r"add\[0\].*image_url"):
+        await update_bar_bottles(add=[{"name": "Campari", "kind": "bitter", "image_url": "ftp://x"}])
+
+    assert await get_bar() == before
+
+
+@pytest.mark.asyncio
+async def test_bottle_image_limit(monkeypatch: pytest.MonkeyPatch, session: Session, unique_user_fn_scoped: TestUser):
+    _as_user(monkeypatch, session, unique_user_fn_scoped)
+    _serve_image(monkeypatch, _png())
+    add = [{"name": f"Gin {n}", "kind": "gin", "image_url": IMAGE_URL} for n in range(11)]
+
+    with pytest.raises(McpToolError, match="10 images"):
+        await update_bar_bottles(add=add)
+    assert (await get_bar())["bottles"] == []
+
+
+@pytest.mark.asyncio
+async def test_bottle_kept_when_its_image_cannot_be_stored(
+    monkeypatch: pytest.MonkeyPatch, session: Session, unique_user_fn_scoped: TestUser
+):
+    _as_user(monkeypatch, session, unique_user_fn_scoped)
+    _serve_image(monkeypatch, _png())
+
+    def full_disk(*_: Any, **__: Any) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(BottleImageService, "write_image", full_disk)
+    result = await update_bar_bottles(add=[{"name": "Campari", "kind": "bitter", "image_url": IMAGE_URL}])
+
+    assert [(b["name"], b["has_image"]) for b in result["bottles"]] == [("Campari", False)]
+    assert "Campari" in result["warnings"][0]
 
 
 @pytest.mark.asyncio

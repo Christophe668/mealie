@@ -222,6 +222,72 @@ def test_deleting_cocktail_removes_folder(api_client: TestClient, unique_user: T
     assert not folder.exists()
 
 
+def _upload_bottle(api_client: TestClient, user: TestUser, bottle_id: str, content: bytes, extension: str = "png"):
+    return api_client.put(
+        f"{BOTTLES}/{bottle_id}/image",
+        files={"image": ("photo", content)},
+        data={"extension": extension},
+        headers=user.token,
+    )
+
+
+def _bottle_photo(api_client: TestClient, bottle_id: str, name: str = "original.webp"):
+    return api_client.get(f"/api/media/bottles/{bottle_id}/images/{name}")
+
+
+def test_bottle_photo_upload_serve_delete(api_client: TestClient, unique_user: TestUser):
+    bottle = _bottle(api_client, unique_user, "Tanqueray", "gin")
+    assert bottle["image"] is None
+
+    response = _upload_bottle(api_client, unique_user, bottle["id"], _png())
+    assert response.status_code == 200
+    assert response.json()["image"]
+    for name in ("original.webp", "min-original.webp", "tiny-original.webp"):
+        photo = _bottle_photo(api_client, bottle["id"], name)
+        assert photo.status_code == 200
+        assert photo.headers["content-type"] == "image/webp"
+
+    response = api_client.delete(f"{BOTTLES}/{bottle['id']}/image", headers=unique_user.token)
+    assert response.status_code == 200
+    assert response.json()["image"] is None
+    assert _bottle_photo(api_client, bottle["id"]).status_code == 404
+
+
+def test_bottle_update_and_bad_photo_keep_the_photo(api_client: TestClient, unique_user: TestUser):
+    bottle = _bottle(api_client, unique_user, "Tanqueray", "gin")
+    url = f"{BOTTLES}/{bottle['id']}"
+    image = _upload_bottle(api_client, unique_user, bottle["id"], _png()).json()["image"]
+
+    response = api_client.put(url, json={"name": "Tanqueray Ten", "kind": "gin"}, headers=unique_user.token)
+    assert response.json()["image"] == image
+    assert _upload_bottle(api_client, unique_user, bottle["id"], _png(), "txt").status_code == 400
+    assert _upload_bottle(api_client, unique_user, bottle["id"], b"not an image").status_code == 400
+
+    assert _get(api_client, unique_user, url)["image"] == image
+    assert _bottle_photo(api_client, bottle["id"]).status_code == 200
+
+
+def test_deleting_bottle_removes_folder(api_client: TestClient, unique_user: TestUser):
+    bottle = _bottle(api_client, unique_user, "Tanqueray", "gin")
+    _upload_bottle(api_client, unique_user, bottle["id"], _png())
+    folder = get_app_dirs().BOTTLE_DATA_DIR / bottle["id"]
+    assert folder.exists()
+
+    api_client.delete(f"{BOTTLES}/{bottle['id']}", headers=unique_user.token)
+
+    assert not folder.exists()
+
+
+def test_bottle_photo_of_another_household(api_client: TestClient, unique_user: TestUser, h2_user: TestUser):
+    bottle = _bottle(api_client, h2_user, "Tanqueray", "gin")
+    _upload_bottle(api_client, h2_user, bottle["id"], _png())
+
+    assert _upload_bottle(api_client, unique_user, bottle["id"], _png()).status_code == 404
+    response = api_client.delete(f"{BOTTLES}/{bottle['id']}/image", headers=unique_user.token)
+    assert response.status_code == 404
+    assert _bottle_photo(api_client, bottle["id"]).status_code == 200
+
+
 def test_looking_for_a_missing_photo_creates_nothing(api_client: TestClient):
     unknown = str(uuid4())
     assert _photo(api_client, unknown).status_code == 404

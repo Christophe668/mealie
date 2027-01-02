@@ -4,6 +4,12 @@ import BarCocktailDialog from "./BarCocktailDialog.vue";
 import type { PhotoChange } from "~/composables/use-bar";
 import type { BarCocktailCreate, BarCocktailOut } from "~/lib/api/types/household";
 
+vi.mock("~/composables/api", () => ({ useStaticRoutes: () => ({ cocktailSmallImage: () => "/saved" }) }));
+
+// jsdom's files aren't the ones Node's createObjectURL takes
+vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:chosen");
+vi.spyOn(URL, "revokeObjectURL").mockReturnValue();
+
 const stubs = { "v-dialog": { template: "<div><slot /></div>" }, "v-icon": { template: "<i />" } };
 const negroni: BarCocktailOut = {
   id: "n", groupId: "g", householdId: "h", name: "Negroni", status: "ready", missing: [], image: "v1",

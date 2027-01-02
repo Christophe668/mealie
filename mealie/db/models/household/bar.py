@@ -30,6 +30,8 @@ class BarBottle(SqlAlchemyBase, BaseMixins):
     level: Mapped[str] = mapped_column(String, nullable=False, default="full")
     opened_on: Mapped[datetime.date | None] = mapped_column(Date)
     note: Mapped[str | None] = mapped_column(Text)
+    image: Mapped[str | None] = mapped_column(String)
+    """Cache key of the photo; null when there is none."""
 
     model_config = ConfigDict(exclude={"household"})
 

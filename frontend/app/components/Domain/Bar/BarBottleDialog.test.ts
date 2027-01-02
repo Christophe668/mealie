@@ -1,14 +1,21 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import BarBottleDialog from "./BarBottleDialog.vue";
+import type { PhotoChange } from "~/composables/use-bar";
 import type { BarBottleCreate, BarBottleOut } from "~/lib/api/types/household";
+
+vi.mock("~/composables/api", () => ({ useStaticRoutes: () => ({ bottleSmallImage: (id: string, version: string) => `/${id}?${version}` }) }));
+
+// jsdom's files aren't the ones Node's createObjectURL takes
+vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:chosen");
+vi.spyOn(URL, "revokeObjectURL").mockReturnValue();
 
 const stubs = { "v-dialog": { template: "<div><slot /></div>" }, "v-icon": { template: "<i />" } };
 const gin: BarBottleOut = {
   id: "gin", groupId: "g", householdId: "h", name: "Tanqueray", kind: "gin", level: "low", openedOn: "2026-10-21", note: "Top shelf",
 };
 
-function render(save: (data: BarBottleCreate) => Promise<boolean>, bottle: BarBottleOut | null = null) {
+function render(save: (data: BarBottleCreate, photo: PhotoChange) => Promise<boolean>, bottle: BarBottleOut | null = null) {
   return mount(BarBottleDialog, {
     props: { "bottle": bottle, "kinds": ["mirabelle"], "save": save, "modelValue": true, "onUpdate:modelValue": vi.fn() },
     global: { stubs },
@@ -55,7 +62,7 @@ describe("BarBottleDialog", () => {
 
     expect(save).toHaveBeenCalledExactlyOnceWith({
       name: "Chartreuse verte", kind: "herbal liqueur", level: "full", openedOn: null, note: null,
-    });
+    }, undefined);
     expect(wrapper.emitted("update:modelValue")).toEqual([[false]]);
   });
 
@@ -69,8 +76,30 @@ describe("BarBottleDialog", () => {
 
     expect(save).toHaveBeenCalledWith({
       name: "Tanqueray Ten", kind: "gin", level: "low", openedOn: "2026-10-21", note: "Top shelf",
-    });
+    }, undefined);
     expect(wrapper.emitted("update:modelValue")).toBeUndefined();
     expect((field(wrapper, "Name on the label").element as HTMLInputElement).value).toBe("Tanqueray Ten");
+  });
+
+  test("shows the photo, and sends a new one or that it goes away", async () => {
+    const save = vi.fn().mockResolvedValue(false);
+    const wrapper = render(save, { ...gin, image: "v1" });
+    const submit = async () => {
+      await wrapper.find("form").trigger("submit");
+      await flushPromises();
+      return save.mock.calls.at(-1)![1];
+    };
+    expect(wrapper.find("img").attributes("src")).toBe("/gin?v1");
+
+    await wrapper.findAll("button").find(b => b.text() === "Remove the photo")!.trigger("click");
+    expect(wrapper.find("img").exists()).toBe(false);
+    expect(await submit()).toBeNull();
+
+    const photo = new File(["x"], "gin.jpg", { type: "image/jpeg" });
+    const input = wrapper.find("input[type=file]");
+    Object.defineProperty(input.element, "files", { value: [photo] });
+    await input.trigger("change");
+    expect(wrapper.find("img").attributes("src")).toMatch(/^blob:/);
+    expect(await submit()).toBe(photo);
   });
 });

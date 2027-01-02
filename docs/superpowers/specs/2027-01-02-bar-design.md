@@ -168,3 +168,13 @@ Built as designed. Where the code differs, and why:
 - **Page title**: a page opened at `/household/bar/` lost its title when a tab linked to `/household/bar`. `useAppShellTitle` now treats the two paths as one, for every page.
 
 Checked on SQLite and Postgres 15 (upgrade, downgrade, upgrade, and no difference between models and migration for the bar tables), and by hand in the built app at 360 px and 1280 px, in French and English, with real pages from liquor.com and 750g.com. Some sites refuse the import (bbcgoodfood.com did); the dialog says so.
+
+## 11. Bottle photos (2027-01-02)
+
+A bottle can have one photo, stored and served like a cocktail's.
+
+- `bar_bottles.image` (str, nullable) is the cache key; files live in `data/bottles/{id}/`, served by `/api/media/bottles/{id}/images/{file}`. Removing a bottle deletes its folder.
+- `PUT /bottles/{id}/image` (upload), `DELETE /bottles/{id}/image`. Changing a bottle's fields keeps its photo.
+- MCP: `update_bar_bottles` takes `image_url` in `add` and `update` entries (null removes the photo), at most 10 per call. Every picture is downloaded and checked before anything is written. `get_bar` gives `has_image`. No new tool, so an open connection can use it without reloading its tool list.
+- UI: the bottle row shows the whole bottle, never cropped, on white, or a bottle icon. `BarPhotoField` is the photo field of both the bottle and the cocktail form, now with a preview. On a phone the file button offers the camera.
+- Undo after Remove brings the photo back: the page reads it before the bottle is deleted.

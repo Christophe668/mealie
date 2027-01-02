@@ -426,6 +426,11 @@ def households_bar_bottles_bottle_id(bottle_id):
     return f"{prefix}/households/bar/bottles/{bottle_id}"
 
 
+def households_bar_bottles_bottle_id_image(bottle_id):
+    """`/api/households/bar/bottles/{bottle_id}/image`"""
+    return f"{prefix}/households/bar/bottles/{bottle_id}/image"
+
+
 def households_bar_cocktails_cocktail_id(cocktail_id):
     """`/api/households/bar/cocktails/{cocktail_id}`"""
     return f"{prefix}/households/bar/cocktails/{cocktail_id}"
@@ -559,6 +564,11 @@ def households_webhooks_item_id(item_id):
 def households_webhooks_item_id_test(item_id):
     """`/api/households/webhooks/{item_id}/test`"""
     return f"{prefix}/households/webhooks/{item_id}/test"
+
+
+def media_bottles_bottle_id_images_file_name(bottle_id, file_name):
+    """`/api/media/bottles/{bottle_id}/images/{file_name}`"""
+    return f"{prefix}/media/bottles/{bottle_id}/images/{file_name}"
 
 
 def media_cocktails_cocktail_id_images_file_name(cocktail_id, file_name):

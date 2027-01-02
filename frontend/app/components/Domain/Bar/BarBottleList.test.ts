@@ -1,7 +1,9 @@
 import { mount } from "@vue/test-utils";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import BarBottleList from "./BarBottleList.vue";
 import type { BarBottleOut } from "~/lib/api/types/household";
+
+vi.mock("~/composables/api", () => ({ useStaticRoutes: () => ({ bottleSmallImage: (id: string, version: string) => `/${id}?${version}` }) }));
 
 const stubs = { "v-icon": { template: "<i class=\"v-icon\" aria-hidden=\"true\" />" } };
 const gin: BarBottleOut = { id: "gin", groupId: "g", householdId: "h", name: "Tanqueray", kind: "gin", level: "full", openedOn: "2026-10-21" };
@@ -40,6 +42,15 @@ describe("BarBottleList", () => {
     expect(fold.attributes("aria-expanded")).toBe("true");
     expect(wrapper.text()).toContain("Havana Club 3");
     expect(wrapper.text()).toContain("rum");
+  });
+
+  test("shows the bottle's photo, or a bottle icon when there is none", () => {
+    const wrapper = render([{ ...gin, image: "v1" }, { ...gin, id: "other", name: "Zuidam" }]);
+    const [withPhoto, without] = wrapper.findAll("li .bottle-row__main");
+
+    expect(withPhoto!.find("img").attributes("src")).toBe("/gin?v1");
+    expect(without!.find("img").exists()).toBe(false);
+    expect(without!.find(".bottle-row__photo .v-icon").exists()).toBe(true);
   });
 
   test("tapping the row edits the bottle", async () => {

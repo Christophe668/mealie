@@ -2,6 +2,10 @@
   <li class="bottle-row">
     <!-- The whole row opens the editor; the menu holds the quick actions. -->
     <button type="button" class="bottle-row__main ds-focus" @click="$emit('edit', bottle)">
+      <span class="bottle-row__photo">
+        <img v-if="bottle.image" :src="bottleSmallImage(bottle.id, bottle.image)" alt="" loading="lazy">
+        <DsIcon v-else name="bottle" :size="24" />
+      </span>
       <span class="bottle-row__text">
         <span class="bottle-row__name">{{ bottle.name }}</span>
         <span v-if="meta" class="bottle-row__meta">{{ meta }}</span>
@@ -28,6 +32,7 @@
 <script setup lang="ts">
 import DsIcon from "~/components/Design/DsIcon.vue";
 import AppShellMenu from "~/components/Layout/AppShellMenu.vue";
+import { useStaticRoutes } from "~/composables/api";
 import { relativeAgo } from "~/composables/use-today";
 import { BOTTLE_LEVELS } from "~/lib/bar/bottles";
 import type { BarBottleOut, BottleLevel } from "~/lib/api/types/household";
@@ -44,6 +49,7 @@ const emit = defineEmits<{
 }>();
 
 const i18n = useI18n();
+const { bottleSmallImage } = useStaticRoutes();
 
 /** A finished bottle is listed away from its kind, so it says what it is; the others say when they were opened. */
 const meta = computed(() => {
@@ -96,6 +102,27 @@ const actions = computed<AppShellMenuItem[]>(() => [
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.bottle-row__photo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--ds-radius-ctl);
+  background: var(--ds-bg);
+  color: var(--ds-text-2);
+}
+
+/* The whole bottle, never cropped. White in both themes: most pictures are cut out on white. */
+.bottle-row__photo img {
+  width: 44px;
+  height: 56px;
+  padding: 2px;
+  background: #fff;
+  object-fit: contain;
 }
 
 .bottle-row__text {

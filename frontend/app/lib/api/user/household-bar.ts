@@ -13,11 +13,19 @@ const prefix = "/api/households/bar";
 const routes = {
   bottles: `${prefix}/bottles`,
   bottle: (id: string) => `${prefix}/bottles/${id}`,
+  bottleImage: (id: string) => `${prefix}/bottles/${id}/image`,
   cocktails: `${prefix}/cocktails`,
   cocktail: (id: string) => `${prefix}/cocktails/${id}`,
   cocktailImage: (id: string) => `${prefix}/cocktails/${id}/image`,
   importCocktail: `${prefix}/cocktails/import`,
 };
+
+function photoForm(file: File) {
+  const formData = new FormData();
+  formData.append("image", file);
+  formData.append("extension", file.name.split(".").pop() ?? "");
+  return formData;
+}
 
 export class HouseholdBarApi extends BaseAPI {
   getBottles() {
@@ -34,6 +42,14 @@ export class HouseholdBarApi extends BaseAPI {
 
   deleteBottle(id: string) {
     return this.requests.delete<BarBottleOut>(routes.bottle(id));
+  }
+
+  uploadBottleImage(id: string, file: File) {
+    return this.requests.put<BarBottleOut, FormData>(routes.bottleImage(id), photoForm(file));
+  }
+
+  deleteBottleImage(id: string) {
+    return this.requests.delete<BarBottleOut>(routes.bottleImage(id));
   }
 
   getCocktails() {
@@ -63,10 +79,7 @@ export class HouseholdBarApi extends BaseAPI {
   }
 
   uploadCocktailImage(id: string, file: File) {
-    const formData = new FormData();
-    formData.append("image", file);
-    formData.append("extension", file.name.split(".").pop() ?? "");
-    return this.requests.put<BarCocktailOut, FormData>(routes.cocktailImage(id), formData);
+    return this.requests.put<BarCocktailOut, FormData>(routes.cocktailImage(id), photoForm(file));
   }
 
   deleteCocktailImage(id: string) {

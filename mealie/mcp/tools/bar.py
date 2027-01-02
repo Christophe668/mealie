@@ -1,3 +1,4 @@
+import asyncio
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
@@ -22,12 +23,14 @@ from mealie.schema.household.bar import (
 )
 from mealie.services.bar.bar_service import BadPhotoError, BarService, check_photo
 from mealie.services.bar.cocktail_import import CocktailImportError, import_cocktail
-from mealie.services.bar.image_service import CocktailImageService
+from mealie.services.bar.image_service import BarImageService, BottleImageService, CocktailImageService
 from mealie.services.bar.line_parser import parse_line
 
 logger = get_logger()
 
 _BOTTLE_KEYS = frozenset(BarBottleCreate.model_fields)
+_MAX_BOTTLE_IMAGES = 10
+"""In one call: they are all held in memory until every one of them has proved usable."""
 _INGREDIENT_KEYS = frozenset(BarIngredientIn.model_fields)
 _COCKTAIL_KEYS = frozenset(BarCocktailCreate.model_fields)
 _NOTHING_SAVED = "Nothing was saved."
@@ -64,6 +67,7 @@ def _bottles(service: BarService) -> list[dict[str, Any]]:
             "opened_on": bottle.opened_on.isoformat() if bottle.opened_on else None,
             "days_since_opened": (today - bottle.opened_on).days if bottle.opened_on else None,
             "note": bottle.note,
+            "has_image": bottle.image is not None,
         }
         for bottle in service.list_bottles()
     ]
@@ -111,7 +115,37 @@ def get_cocktail_impl(ctx: McpContext, cocktail_id: Any) -> dict[str, Any]:
     return _details(_find_cocktail(BarService(ctx.repos), cocktail_id))
 
 
-def update_bar_bottles_impl(
+async def _photo(service: BarImageService, image_url: str) -> tuple[bytes, str]:
+    """The picture at a link, downloaded and proved usable, not stored yet."""
+    photo = await download_image(service, image_url, _NOTHING_SAVED)
+    try:
+        check_photo(*photo)
+    except BadPhotoError as e:
+        raise McpToolError(f"Mealie can't use that photo: {e}. {_NOTHING_SAVED}") from e
+    return photo
+
+
+def _take_image_url(fields: dict[str, Any], where: str) -> str | None:
+    """Takes `image_url` out of an entry, since it is not a field of the bottle."""
+    url = fields.pop("image_url", None)
+    return None if url is None else _import_url(url, field=f"{where}: image_url")
+
+
+async def _bottle_photos(links: dict[str, str]) -> dict[str, tuple[bytes, str]]:
+    """Downloads every picture, by the entry that asked for it. One that can't be used fails them all."""
+    if len(links) > _MAX_BOTTLE_IMAGES:
+        raise McpToolError(f"At most {_MAX_BOTTLE_IMAGES} images per call; split them. {_NOTHING_SAVED}")
+
+    async def get(where: str, link: str) -> tuple[bytes, str]:
+        try:
+            return await _photo(BottleImageService(uuid4()), link)
+        except McpToolError as e:
+            raise McpToolError(f"{where}: {e}") from e
+
+    return dict(zip(links, await asyncio.gather(*(get(*item) for item in links.items())), strict=True))
+
+
+async def update_bar_bottles_impl(
     ctx: McpContext,
     add: list[dict[str, Any]] | None = None,
     update: list[dict[str, Any]] | None = None,
@@ -129,9 +163,11 @@ def update_bar_bottles_impl(
             raise not_found("bottle", str(bottle_id))
 
     updates: dict[UUID, BarBottleUpdate] = {}
+    links: dict[str, str] = {}
+    imageless: list[UUID] = []
     for n, entry in enumerate(update or []):
         where = f"update[{n}]"
-        fields = check_keys(entry, _BOTTLE_KEYS | {"id"}, where)
+        fields = check_keys(entry, _BOTTLE_KEYS | {"id", "image_url"}, where)
         if "id" not in fields:
             raise McpToolError(f"{where}: missing id")
         bottle_id = _parse_id("bottle", fields.pop("id"))
@@ -141,14 +177,24 @@ def update_bar_bottles_impl(
             raise McpToolError(f"{where}: bottle {bottle_id} is also in remove")
         if bottle_id not in current:
             raise not_found("bottle", str(bottle_id))
+        if "image_url" in fields and not fields["image_url"]:
+            del fields["image_url"]
+            imageless.append(bottle_id)
+        elif link := _take_image_url(fields, where):
+            links[where] = link
         # partial update: fields not given keep their current value
         kept = current[bottle_id].model_dump(include=set(_BOTTLE_KEYS))
         updates[bottle_id] = _validate(BarBottleUpdate, kept | fields, where)
 
-    adds = [
-        _validate(BarBottleCreate, check_keys(entry, _BOTTLE_KEYS, f"add[{n}]"), f"add[{n}]")
-        for n, entry in enumerate(add or [])
-    ]
+    adds: list[BarBottleCreate] = []
+    for n, entry in enumerate(add or []):
+        where = f"add[{n}]"
+        fields = check_keys(entry, _BOTTLE_KEYS | {"image_url"}, where)
+        if link := _take_image_url(fields, where):
+            links[where] = link
+        adds.append(_validate(BarBottleCreate, fields, where))
+
+    photos = await _bottle_photos(links)
 
     # 2. apply
     try:
@@ -156,16 +202,31 @@ def update_bar_bottles_impl(
             service.remove_bottle(bottle_id)
         for bottle_id, data in updates.items():
             service.update_bottle(bottle_id, data)
+        for bottle_id in imageless:
+            service.remove_bottle_image(bottle_id)
     except NoEntryFound as e:  # only when the bottles changed since the validation
         raise McpToolError(str(e)) from e
     added = [service.add_bottle(data) for data in adds]
 
-    return {
+    targets = {f"update[{n}]": (bottle_id, data.name) for n, (bottle_id, data) in enumerate(updates.items())}
+    targets |= {f"add[{n}]": (bottle.id, bottle.name) for n, bottle in enumerate(added)}
+    warnings = []
+    for where, photo in photos.items():
+        bottle_id, name = targets[where]
+        try:
+            service.set_bottle_image(bottle_id, *photo)
+        except Exception:
+            logger.exception(f"update_bar_bottles: could not store the photo of bottle {bottle_id}")
+            ctx.session.rollback()
+            warnings.append(f"{name} was saved, but its photo could not be stored")
+
+    result = {
         "bottles": _bottles(service),
         "added_ids": [str(bottle.id) for bottle in added],
         "updated_ids": [str(bottle_id) for bottle_id in updates],
         "removed_ids": [str(bottle_id) for bottle_id in remove_ids],
     }
+    return result | {"warnings": warnings} if warnings else result
 
 
 def _ingredients(entries: Any) -> list[BarIngredientIn]:
@@ -201,11 +262,7 @@ async def save_cocktail_impl(ctx: McpContext, cocktail_id: Any, sent: dict[str, 
     photo: tuple[bytes, str] | None = None
     if image_url is not None:
         link = _import_url(image_url, field="image_url")
-        photo = await download_image(CocktailImageService(existing.id if existing else uuid4()), link, _NOTHING_SAVED)
-        try:
-            check_photo(*photo)
-        except BadPhotoError as e:
-            raise McpToolError(f"Mealie can't use that photo: {e}. {_NOTHING_SAVED}") from e
+        photo = await _photo(CocktailImageService(existing.id if existing else uuid4()), link)
 
     saved = service.update_cocktail(existing.id, data) if existing else service.create_cocktail(data)  # type: ignore[arg-type]
     if photo is None:
@@ -258,7 +315,7 @@ async def get_bar() -> dict[str, Any]:
     """Read the household's bar: its bottles of alcohol and its cocktails. Use the bar tools for alcohol and
     cocktails; neither appears in the recipes, the foods or the pantry.
     Returns {bottles: [{id, name (the label), kind (gin, white rum...), level (full|low|out), opened_on,
-    days_since_opened, note}], cocktails: [{id, name, status, missing}]}. status is ready (everything is at
+    days_since_opened, note, has_image}], cocktails: [{id, name, status, missing}]}. status is ready (everything is at
     home), almost (one thing missing) or missing. It counts the bottles that are not out and the pantry, and
     matches names in French and English; `missing` ignores garnishes. Use get_cocktail for the recipe."""
     return await run_in_context(get_bar_impl)
@@ -282,14 +339,17 @@ async def update_bar_bottles(
 ) -> dict[str, Any]:
     """Change the bottles of alcohol in one call: removes, then updates, then adds. Every entry is validated
     first; if any is invalid nothing is written.
-    add: [{name, kind, level?, opened_on?, note?}]: name is the label ("Tanqueray"), kind is what it is
-    ("gin") and is what cocktails are matched on, level is full (default), low or out, opened_on is an ISO
-    date.
-    update: [{id, ...any of the same fields}]; fields left out keep their value, null clears opened_on or
-    note. For a finished bottle set level "out" rather than removing it, so it can be bought again.
+    add: [{name, kind, level?, opened_on?, note?, image_url?}]: name is the label ("Tanqueray"), kind is
+    what it is ("gin") and is what cocktails are matched on, level is full (default), low or out, opened_on
+    is an ISO date, image_url is a direct link to a picture of that exact bottle (jpg, png or webp, up to
+    15 MB), best the whole bottle on a light background. Mealie keeps its own copy. At most 10 images per
+    call.
+    update: [{id, ...any of the same fields}]; fields left out keep their value, null clears opened_on, note
+    or image_url. For a finished bottle set level "out" rather than removing it, so it can be bought again.
     remove: [id].
-    Returns {bottles (all of them, as get_bar), added_ids, updated_ids, removed_ids}. Don't repeat a call that
-    succeeded: it would add the bottles twice."""
+    Returns {bottles (all of them, as get_bar), added_ids, updated_ids, removed_ids}, plus `warnings` naming
+    the bottles saved without their photo. Don't repeat a call that succeeded: it would add the bottles
+    twice."""
     return await run_in_context(update_bar_bottles_impl, add, update, remove)
 
 

@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { useUserApi } from "~/composables/api";
+import { useStaticRoutes, useUserApi } from "~/composables/api";
 import { alert, alertUnreportedError } from "~/composables/use-toast";
 import type {
   BarBottleCreate,
@@ -40,6 +40,7 @@ function toBottleUpdate(bottle: BarBottleOut, changes: Partial<BarBottleUpdate> 
 export function useBar() {
   const api = useUserApi();
   const i18n = useI18n();
+  const { bottleImage } = useStaticRoutes();
 
   const bottles = ref<BarBottleOut[]>([]);
   const cocktails = ref<BarCocktailOut[]>([]);
@@ -73,32 +74,73 @@ export function useBar() {
     return error ? null : data;
   }
 
-  const addBottle = (data: BarBottleCreate) => save(api.householdBar.createBottle(data));
-
-  function updateBottle(id: string, changes: Partial<BarBottleUpdate>) {
-    const current = bottles.value.find(bottle => bottle.id === id);
-    return current ? save(api.householdBar.updateBottle(id, toBottleUpdate(current, changes))) : Promise.resolve(null);
-  }
-
-  /** Adds or changes a cocktail with its photo. Once the cocktail is saved this succeeds even when the photo
+  /** Saves a bottle or a cocktail, then its photo. Once the first is saved this succeeds even when the photo
    * fails, so that trying again can't add it twice. */
-  async function saveCocktail(id: string | null, data: BarCocktailCreate, photo: PhotoChange) {
-    const request = id ? api.householdBar.updateCocktail(id, data) : api.householdBar.createCocktail(data);
+  async function saveWithPhoto<T extends { id: string }>(
+    request: Promise<RequestResponse<T>>,
+    photo: PhotoChange,
+    photos: {
+      upload: (id: string, file: File) => Promise<RequestResponse<T>>;
+      remove: (id: string) => Promise<RequestResponse<T>>;
+      failed: string;
+    },
+  ): Promise<T | null> {
     const { data: saved, error } = await request;
     if (!saved) {
       alertUnreportedError(error, i18n.t("bar.save-failed"));
-      return null;
     }
-    if (photo !== undefined) {
-      const { error: photoError } = photo
-        ? await api.householdBar.uploadCocktailImage(saved.id, photo)
-        : await api.householdBar.deleteCocktailImage(saved.id);
+    else if (photo !== undefined) {
+      const { error: photoError } = photo ? await photos.upload(saved.id, photo) : await photos.remove(saved.id);
       if (photoError) {
-        alert.error(i18n.t("bar.photo-failed"));
+        alert.error(i18n.t(photos.failed));
       }
     }
     await refresh();
     return saved;
+  }
+
+  const saveBottle = (request: Promise<RequestResponse<BarBottleOut>>, photo: PhotoChange) =>
+    saveWithPhoto(request, photo, {
+      upload: (id, file) => api.householdBar.uploadBottleImage(id, file),
+      remove: id => api.householdBar.deleteBottleImage(id),
+      failed: "bar.bottle-photo-failed",
+    });
+
+  const saveCocktail = (request: Promise<RequestResponse<BarCocktailOut>>, photo: PhotoChange) =>
+    saveWithPhoto(request, photo, {
+      upload: (id, file) => api.householdBar.uploadCocktailImage(id, file),
+      remove: id => api.householdBar.deleteCocktailImage(id),
+      failed: "bar.photo-failed",
+    });
+
+  const addBottle = (data: BarBottleCreate, photo?: PhotoChange) => saveBottle(api.householdBar.createBottle(data), photo);
+
+  async function updateBottle(id: string, changes: Partial<BarBottleUpdate>, photo?: PhotoChange) {
+    const current = bottles.value.find(bottle => bottle.id === id);
+    return current ? saveBottle(api.householdBar.updateBottle(id, toBottleUpdate(current, changes)), photo) : null;
+  }
+
+  /** Photos of the bottles removed here: the server deletes them, and undo needs them back. */
+  const removedPhotos = new Map<string, File>();
+
+  async function keepPhoto(bottle: BarBottleOut) {
+    try {
+      const response = await fetch(bottleImage(bottle.id, bottle.image!), { signal: AbortSignal.timeout(3000) });
+      if (response.ok) {
+        removedPhotos.set(bottle.id, new File([await response.blob()], "photo.webp"));
+      }
+    }
+    catch {
+      // undo then brings the bottle back without its photo
+    }
+  }
+
+  async function removeBottle(id: string) {
+    const bottle = bottles.value.find(entry => entry.id === id);
+    if (bottle?.image) {
+      await keepPhoto(bottle);
+    }
+    return save(api.householdBar.deleteBottle(id));
   }
 
   async function importCocktail(url: string): Promise<ImportResult> {
@@ -121,13 +163,14 @@ export function useBar() {
     refresh,
     addBottle,
     updateBottle,
-    removeBottle: (id: string) => save(api.householdBar.deleteBottle(id)),
+    removeBottle,
     /** Puts a removed bottle back, from the undo after Remove. */
-    restoreBottle: (bottle: BarBottleOut) => addBottle(toBottleUpdate(bottle)),
+    restoreBottle: (bottle: BarBottleOut) => addBottle(toBottleUpdate(bottle), removedPhotos.get(bottle.id)),
     setLevel: (id: string, level: BottleLevel) => updateBottle(id, { level }),
     markOpened: (id: string) => updateBottle(id, { openedOn: format(new Date(), "yyyy-MM-dd") }),
-    createCocktail: (data: BarCocktailCreate, photo?: PhotoChange) => saveCocktail(null, data, photo),
-    updateCocktail: saveCocktail as (id: string, data: BarCocktailCreate, photo?: PhotoChange) => Promise<BarCocktailOut | null>,
+    createCocktail: (data: BarCocktailCreate, photo?: PhotoChange) => saveCocktail(api.householdBar.createCocktail(data), photo),
+    updateCocktail: (id: string, data: BarCocktailCreate, photo?: PhotoChange) =>
+      saveCocktail(api.householdBar.updateCocktail(id, data), photo),
     removeCocktail: (id: string) => save(api.householdBar.deleteCocktail(id)),
     importCocktail,
   };

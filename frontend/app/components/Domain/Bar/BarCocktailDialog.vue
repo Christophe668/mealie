@@ -114,20 +114,7 @@
         <input v-model="draft.glass" type="text" class="bar-field__input" maxlength="100" autocomplete="off">
       </label>
 
-      <div class="bar-field">
-        <span class="bar-field__label">{{ $t("bar.photo") }}</span>
-        <div class="cocktail-form__photo">
-          <!-- The native file button can't be translated or styled, so the label is the button. -->
-          <label class="cocktail-form__file">
-            <input type="file" accept="image/*" @change="choosePhoto">
-            <span>{{ hasPhoto ? $t("bar.change-photo") : $t("bar.choose-photo") }}</span>
-          </label>
-          <DsButton v-if="hasPhoto" variant="line" @click="removePhoto">
-            {{ $t("bar.remove-photo") }}
-          </DsButton>
-          <span v-if="photo" class="cocktail-form__file-name" role="status">{{ photo.name }}</span>
-        </div>
-      </div>
+      <BarPhotoField v-model="photo" :saved="savedPhoto" />
 
       <label class="bar-field">
         <span class="bar-field__label">{{ $t("bar.note") }}</span>
@@ -155,8 +142,10 @@
 <script setup lang="ts">
 import { nextTick, useId, useTemplateRef } from "vue";
 import BarDialog from "./BarDialog.vue";
+import BarPhotoField from "./BarPhotoField.vue";
 import DsButton from "~/components/Design/DsButton.vue";
 import DsIcon from "~/components/Design/DsIcon.vue";
+import { useStaticRoutes } from "~/composables/api";
 import type { PhotoChange } from "~/composables/use-bar";
 import { formatAmount, isWebLink, parseAmount } from "~/lib/bar/cocktails";
 import type { BarCocktailCreate, BarCocktailOut, BarIngredientOut } from "~/lib/api/types/household";
@@ -170,6 +159,7 @@ const props = defineProps<{
 
 const open = defineModel<boolean>({ default: false });
 const i18n = useI18n();
+const { cocktailSmallImage } = useStaticRoutes();
 const id = useId();
 const fields = useTemplateRef<HTMLElement>("fields");
 
@@ -207,6 +197,7 @@ function toDraft(cocktail: BarCocktailOut | null) {
 // A copy, so a background reload never overwrites typing.
 const draft = ref(toDraft(props.cocktail));
 const photo = ref<PhotoChange>();
+const savedPhoto = computed(() => (props.cocktail?.image ? cocktailSmallImage(props.cocktail.id, props.cocktail.image) : null));
 const tried = ref(false);
 
 watch(open, (isOpen) => {
@@ -270,23 +261,6 @@ const linkInvalid = computed(() => {
   const link = draft.value.sourceUrl.trim();
   return tried.value && !!link && !isWebLink(link);
 });
-
-// =====================================================
-// Photo
-
-const hasPhoto = computed(() => !!photo.value || (photo.value === undefined && !!props.cocktail?.image));
-
-function choosePhoto(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (file) {
-    photo.value = file;
-  }
-}
-
-function removePhoto() {
-  // without a saved photo there is nothing to take away on the server
-  photo.value = props.cocktail?.image ? null : undefined;
-}
 
 // =====================================================
 // Saving
@@ -430,45 +404,5 @@ async function submit() {
 
 .cocktail-form__add {
   align-self: flex-start;
-}
-
-.cocktail-form__photo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-space);
-}
-
-.cocktail-form__file {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 0 calc(var(--ds-space) * 1.75);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-ctl);
-  font-size: var(--ds-t-2);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.cocktail-form__file:focus-within {
-  outline: 2px solid var(--ds-text);
-  outline-offset: 2px;
-}
-
-.cocktail-form__file input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.cocktail-form__file-name {
-  min-width: 0;
-  color: var(--ds-text-2);
-  font-size: var(--ds-t-2);
-  overflow-wrap: anywhere;
 }
 </style>

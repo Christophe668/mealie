@@ -122,12 +122,16 @@ def test_backup_restores_bar(unique_user_fn_scoped: TestUser):
     photo = get_app_dirs().COCKTAIL_DATA_DIR / str(cocktail.id) / "images" / "original.webp"
     photo.parent.mkdir(parents=True)
     photo.write_bytes(b"photo")
+    bottle_photo = get_app_dirs().BOTTLE_DATA_DIR / str(bottle.id) / "images" / "original.webp"
+    bottle_photo.parent.mkdir(parents=True)
+    bottle_photo.write_bytes(b"bottle photo")
 
     backup_v2 = BackupV2(get_app_settings().DB_URL)
     path_to_backup = backup_v2.backup()
     repos.bar_bottles.delete(bottle.id)
     repos.bar_cocktails.delete(cocktail.id)
     shutil.rmtree(photo.parent.parent)
+    shutil.rmtree(bottle_photo.parent.parent)
     backup_v2.restore(path_to_backup)
     backup_v2.db_exporter.engine.dispose()
 
@@ -139,6 +143,7 @@ def test_backup_restores_bar(unique_user_fn_scoped: TestUser):
         assert restored_cocktail is not None
         assert [i.name for i in restored_cocktail.ingredients] == ["gin", "Campari"]
     assert photo.read_bytes() == b"photo"
+    assert bottle_photo.read_bytes() == b"bottle photo"
 
 
 def _5ab195a474eb_add_normalized_search_properties(session: Session):

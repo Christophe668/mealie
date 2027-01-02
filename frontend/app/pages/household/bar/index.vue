@@ -184,9 +184,9 @@ function openBottle(bottle: BarBottleOut | null) {
   bottleEditor.open = true;
 }
 
-async function saveBottle(data: BarBottleCreate) {
+async function saveBottle(data: BarBottleCreate, photo: PhotoChange) {
   const { bottle } = bottleEditor;
-  return !!(bottle ? await updateBottle(bottle.id, data) : await addBottle(data));
+  return !!(bottle ? await updateBottle(bottle.id, data, photo) : await addBottle(data, photo));
 }
 
 async function remove(bottle: BarBottleOut) {

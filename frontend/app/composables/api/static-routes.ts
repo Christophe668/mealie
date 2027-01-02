@@ -39,7 +39,7 @@ export const useStaticRoutes = () => {
     return `${prefix}/media/recipes/${recipeId}/assets/${assetName}`;
   }
 
-  // A cocktail's `image` is its version: it changes with every new photo.
+  // A cocktail's or bottle's `image` is its version: it changes with every new photo.
   function cocktailImage(cocktailId: string, version: string) {
     return `${prefix}/media/cocktails/${cocktailId}/images/original.webp?version=${version}`;
   }
@@ -48,7 +48,17 @@ export const useStaticRoutes = () => {
     return `${prefix}/media/cocktails/${cocktailId}/images/min-original.webp?version=${version}`;
   }
 
+  function bottleImage(bottleId: string, version: string) {
+    return `${prefix}/media/bottles/${bottleId}/images/original.webp?version=${version}`;
+  }
+
+  function bottleSmallImage(bottleId: string, version: string) {
+    return `${prefix}/media/bottles/${bottleId}/images/min-original.webp?version=${version}`;
+  }
+
   return {
+    bottleImage,
+    bottleSmallImage,
     cocktailImage,
     cocktailSmallImage,
     recipeImage,

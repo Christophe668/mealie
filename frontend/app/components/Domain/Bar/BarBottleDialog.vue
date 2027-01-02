@@ -54,12 +54,17 @@
       <span class="bar-field__label">{{ $t("bar.note") }}</span>
       <textarea v-model="draft.note" rows="2" class="bar-field__input" maxlength="5000" />
     </label>
+
+    <BarPhotoField v-model="photo" :saved="savedPhoto" />
   </BarDialog>
 </template>
 
 <script setup lang="ts">
 import { useId } from "vue";
 import BarDialog from "./BarDialog.vue";
+import BarPhotoField from "./BarPhotoField.vue";
+import { useStaticRoutes } from "~/composables/api";
+import type { PhotoChange } from "~/composables/use-bar";
 import { BOTTLE_LEVELS } from "~/lib/bar/bottles";
 import { kindSuggestions } from "~/lib/bar/kinds";
 import type { BarBottleCreate, BarBottleOut } from "~/lib/api/types/household";
@@ -70,11 +75,12 @@ const props = defineProps<{
   /** Kinds already in this bar. */
   kinds: string[];
   /** Saves the bottle; resolves true on success. It reports its own failure, the dialog only stays open. */
-  save: (data: BarBottleCreate) => Promise<boolean>;
+  save: (data: BarBottleCreate, photo: PhotoChange) => Promise<boolean>;
 }>();
 
 const open = defineModel<boolean>({ default: false });
 const i18n = useI18n();
+const { bottleSmallImage } = useStaticRoutes();
 const listId = useId();
 const suggestions = computed(() => kindSuggestions(i18n.locale.value, props.kinds));
 
@@ -90,9 +96,12 @@ function toDraft(bottle: BarBottleOut | null) {
 
 // A copy, so a background reload never overwrites typing.
 const draft = ref(toDraft(props.bottle));
+const photo = ref<PhotoChange>();
+const savedPhoto = computed(() => (props.bottle?.image ? bottleSmallImage(props.bottle.id, props.bottle.image) : null));
 watch(open, (isOpen) => {
   if (isOpen) {
     draft.value = toDraft(props.bottle);
+    photo.value = undefined;
   }
 });
 
@@ -109,7 +118,7 @@ async function submit() {
       level,
       openedOn: openedOn || null,
       note: note.trim() || null,
-    });
+    }, photo.value);
     if (saved) {
       open.value = false;
     }

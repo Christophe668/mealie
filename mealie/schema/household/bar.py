@@ -76,6 +76,8 @@ class BarBottleOut(MealieModel):
     level: BottleLevel
     opened_on: date | None = None
     note: str | None = None
+    image: str | None = None
+    """Cache key of the photo; null when there is none."""
     created_at: datetime | None = None
     updated_at: datetime | None = UpdatedAtField(None)
 
