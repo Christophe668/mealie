@@ -1,9 +1,12 @@
 """The TRMNL "Ce soir" screen data: which meal is tonight, what to buy, what is at home."""
 
+import base64
 from datetime import UTC, date, datetime, timedelta
+from io import BytesIO
 from typing import Any
 
 import pytest
+from PIL import Image
 
 from mealie.schema.household.group_shopping_list import ShoppingListItemCreate, ShoppingListSave
 from mealie.schema.household.pantry import PantryItemCreate, PantryItemOut, PantryLocation
@@ -259,12 +262,29 @@ def test_image_url_only_with_image(user: TestUser):
     assert out.recipe is not None and out.recipe.image_url is None
 
 
-def test_image_url_with_image(user: TestUser):
+def test_image_url_is_the_photo_itself(user: TestUser):
     recipe = _recipe(user, image="abc")
+    assert recipe.id is not None
+    images = Recipe.directory_from_id(recipe.id).joinpath("images")
+    images.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (2000, 1000), "orange").save(images.joinpath("min-original.webp"), "WEBP")
     _plan(user, recipe)
+
     out = _tonight(user)
+
     assert out.recipe is not None and out.recipe.image_url is not None
-    assert out.recipe.image_url.endswith(f"/api/households/trmnl/tonight/photo/{recipe.id}.jpg?v=abc")
+    prefix = "data:image/jpeg;base64,"
+    assert out.recipe.image_url.startswith(prefix)
+    with Image.open(BytesIO(base64.b64decode(out.recipe.image_url.removeprefix(prefix)))) as photo:
+        assert photo.format == "JPEG"
+        assert photo.mode == "L"
+        assert photo.size == (560, 280)
+
+
+def test_image_url_none_when_the_photo_file_is_missing(user: TestUser):
+    _plan(user, _recipe(user, image="abc"))
+    out = _tonight(user)
+    assert out.recipe is not None and out.recipe.image_url is None
 
 
 # ------------------------------------------------------------------ what to buy, what is at home

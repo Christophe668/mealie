@@ -6,7 +6,6 @@ Read-only. Mealie does the matching; the TRMNL template only draws what this ret
 
 from datetime import date, datetime, time, timedelta
 
-from mealie.core.config import get_app_settings
 from mealie.repos.all_repositories import get_repositories
 from mealie.repos.repository_factory import AllRepositories
 from mealie.schema.household.cooked_meal import UnmatchedIngredient
@@ -41,6 +40,7 @@ from mealie.services.claude_context.trmnl_format import (
     quantity_text,
     use_soon_text,
 )
+from mealie.services.claude_context.trmnl_photo import trmnl_data_uri
 
 MEAL_ORDER = (
     PlanEntryType.breakfast,
@@ -167,13 +167,8 @@ class TrmnlTonightService(BaseService):
         assert recipe.id is not None
         summary = self.repos.recipe_feedback.summaries([recipe.id]).get(recipe.id)
         servings = recipe.recipe_servings * entry.recipe_scale if recipe.recipe_servings else None
-        image_url = (
-            # a JPEG, not the webp under /api/media: TRMNL's renderer drops webp photos. `v` changes with the
-            # photo, so a new one is fetched rather than a cached old one
-            f"{get_app_settings().BASE_URL}/api/households/trmnl/tonight/photo/{recipe.id}.jpg?v={recipe.image}"
-            if recipe.image
-            else None
-        )
+        # the photo itself, not a link: TRMNL's renderer then has nothing to fetch (see trmnl_photo)
+        image_url = trmnl_data_uri(recipe.id) if recipe.image else None
         return TrmnlRecipe(
             name=recipe.name or "",
             facts=facts_line(recipe.total_time_seconds, servings, summary.last_verdict if summary else None),
