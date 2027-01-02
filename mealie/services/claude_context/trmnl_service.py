@@ -168,7 +168,9 @@ class TrmnlTonightService(BaseService):
         summary = self.repos.recipe_feedback.summaries([recipe.id]).get(recipe.id)
         servings = recipe.recipe_servings * entry.recipe_scale if recipe.recipe_servings else None
         image_url = (
-            f"{get_app_settings().BASE_URL}/api/media/recipes/{recipe.id}/images/min-original.webp"
+            # a JPEG, not the webp under /api/media: TRMNL's renderer drops webp photos. `v` changes with the
+            # photo, so a new one is fetched rather than a cached old one
+            f"{get_app_settings().BASE_URL}/api/households/trmnl/tonight/photo/{recipe.id}.jpg?v={recipe.image}"
             if recipe.image
             else None
         )

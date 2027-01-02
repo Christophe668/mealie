@@ -264,7 +264,7 @@ def test_image_url_with_image(user: TestUser):
     _plan(user, recipe)
     out = _tonight(user)
     assert out.recipe is not None and out.recipe.image_url is not None
-    assert out.recipe.image_url.endswith(f"/api/media/recipes/{recipe.id}/images/min-original.webp")
+    assert out.recipe.image_url.endswith(f"/api/households/trmnl/tonight/photo/{recipe.id}.jpg?v=abc")
 
 
 # ------------------------------------------------------------------ what to buy, what is at home
