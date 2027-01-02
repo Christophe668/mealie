@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from . import (
+    controller_bar,
     controller_cookbooks,
     controller_cooked_meal,
     controller_group_notifications,
@@ -20,6 +21,7 @@ from . import (
 
 router = APIRouter()
 
+router.include_router(controller_bar.router)
 router.include_router(controller_cookbooks.router)
 router.include_router(controller_cooked_meal.router)
 router.include_router(controller_group_notifications.router)

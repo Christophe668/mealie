@@ -97,6 +97,10 @@ groups_self = "/api/groups/self"
 """`/api/groups/self`"""
 groups_storage = "/api/groups/storage"
 """`/api/groups/storage`"""
+households_bar_bottles = "/api/households/bar/bottles"
+"""`/api/households/bar/bottles`"""
+households_bar_cocktails = "/api/households/bar/cocktails"
+"""`/api/households/bar/cocktails`"""
 households_cookbooks = "/api/households/cookbooks"
 """`/api/households/cookbooks`"""
 households_cooking = "/api/households/cooking"
@@ -147,6 +151,8 @@ households_shopping_lists = "/api/households/shopping/lists"
 """`/api/households/shopping/lists`"""
 households_statistics = "/api/households/statistics"
 """`/api/households/statistics`"""
+households_trmnl_tonight = "/api/households/trmnl/tonight"
+"""`/api/households/trmnl/tonight`"""
 households_webhooks = "/api/households/webhooks"
 """`/api/households/webhooks`"""
 households_webhooks_rerun = "/api/households/webhooks/rerun"
@@ -413,6 +419,21 @@ def groups_reports_item_id(item_id):
     return f"{prefix}/groups/reports/{item_id}"
 
 
+def households_bar_bottles_bottle_id(bottle_id):
+    """`/api/households/bar/bottles/{bottle_id}`"""
+    return f"{prefix}/households/bar/bottles/{bottle_id}"
+
+
+def households_bar_cocktails_cocktail_id(cocktail_id):
+    """`/api/households/bar/cocktails/{cocktail_id}`"""
+    return f"{prefix}/households/bar/cocktails/{cocktail_id}"
+
+
+def households_bar_cocktails_cocktail_id_image(cocktail_id):
+    """`/api/households/bar/cocktails/{cocktail_id}/image`"""
+    return f"{prefix}/households/bar/cocktails/{cocktail_id}/image"
+
+
 def households_cookbooks_item_id(item_id):
     """`/api/households/cookbooks/{item_id}`"""
     return f"{prefix}/households/cookbooks/{item_id}"
@@ -536,6 +557,11 @@ def households_webhooks_item_id(item_id):
 def households_webhooks_item_id_test(item_id):
     """`/api/households/webhooks/{item_id}/test`"""
     return f"{prefix}/households/webhooks/{item_id}/test"
+
+
+def media_cocktails_cocktail_id_images_file_name(cocktail_id, file_name):
+    """`/api/media/cocktails/{cocktail_id}/images/{file_name}`"""
+    return f"{prefix}/media/cocktails/{cocktail_id}/images/{file_name}"
 
 
 def media_recipes_recipe_id_assets_file_name(recipe_id, file_name):
