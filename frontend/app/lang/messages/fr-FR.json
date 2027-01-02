@@ -1368,7 +1368,7 @@
     "plan": "Planning",
     "shop": "Courses",
     "pantry": "Garde-manger",
-    "pantry-short": "Réserve",
+    "stock": "Réserve",
     "bar": "Bar",
     "connections": "Connexions",
     "settings": "Paramètres",
@@ -1393,7 +1393,8 @@
     "display-settings": "Langue et thème",
     "household": "Foyer",
     "today-short": "Accueil",
-    "add-bottle": "Ajouter une bouteille"
+    "add-bottle": "Ajouter une bouteille",
+    "stock-sections": "Garde-manger et bar"
   },
   "home-today": {
     "tonight": "Ce soir",

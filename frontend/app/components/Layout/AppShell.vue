@@ -1,5 +1,5 @@
 <template>
-  <v-app class="ds-shell" :class="{ 'ds-shell--fab': showFab }">
+  <v-app class="ds-shell">
     <TheSnackbar />
     <AnnouncementDialog v-if="loggedIn" v-model="announcementsOpen" />
     <LanguageDialog v-model="languageOpen" />
@@ -9,7 +9,7 @@
         class="ds-desktop-only"
         :brand-name="brandName"
         :home-to="todayPath"
-        :items="primaryItems"
+        :items="railItems"
         :secondary-items="secondaryItems"
         :user-name="loggedIn ? auth.user.value?.fullName || '' : undefined"
         :user-items="userItems"
@@ -20,8 +20,9 @@
 
       <div class="ds-shell__column">
         <AppShellTopBar
-          :brand-name="brandName"
+          :brand-name="pageTitle ? undefined : brandName"
           :home-to="todayPath"
+          :sections="stockSections"
           :show-search="currentPath !== recipesPath"
           :add-items="addItems"
           :user-items="mobileMenuItems"
@@ -42,33 +43,16 @@
 
     <AppShellTabBar
       class="ds-mobile-only"
-      :items="primaryItems"
+      :items="tabItems"
     />
-
-    <!-- Mobile create menu: floats above the tab bar, which keeps its width for the six destinations. -->
-    <AppShellMenu
-      v-if="showFab"
-      class="ds-shell__fab ds-mobile-only"
-      :items="addItems"
-      :label="$t('app-shell.add')"
-      :trigger-label="$t('app-shell.add')"
-      trigger-class="ds-shell__fab-button ds-focus"
-      placement="top-end"
-    >
-      <template #trigger>
-        <DsIcon name="createAlt" :size="26" />
-      </template>
-    </AppShellMenu>
   </v-app>
 </template>
 
 <script setup lang="ts">
-import AppShellMenu from "./AppShellMenu.vue";
 import AppShellRail from "./AppShellRail.vue";
 import AppShellTabBar from "./AppShellTabBar.vue";
 import AppShellTopBar from "./AppShellTopBar.vue";
 import TheSnackbar from "~/components/Layout/LayoutParts/TheSnackbar.vue";
-import DsIcon from "~/components/Design/DsIcon.vue";
 import AnnouncementDialog from "~/components/Domain/Announcement/AnnouncementDialog.vue";
 import LanguageDialog from "~/components/global/LanguageDialog.vue";
 import { useStorage } from "@vueuse/core";
@@ -89,6 +73,7 @@ const HOUSEHOLD_PATH = "/household/profile";
 const ADMIN_PATH = "/admin/site-settings";
 // The key the dark-mode plugin's useDark() persists to; writing it here switches the theme everywhere.
 const COLOR_SCHEME_KEY = "vueuse-color-scheme";
+const LAST_STOCK_KEY = "app-shell-last-stock";
 
 const i18n = useI18n();
 const route = useRoute();
@@ -122,7 +107,7 @@ const recipesActive = computed(() => {
   return ["recipes", "r", "cookbooks"].some(section => isUnder(`${group}/${section}`));
 });
 
-const primaryItems = computed<AppShellNavItem[]>(() => {
+const everydayItems = computed<AppShellNavItem[]>(() => {
   const recipes: AppShellNavItem = {
     key: "recipes",
     label: i18n.t("app-shell.recipes"),
@@ -158,18 +143,51 @@ const primaryItems = computed<AppShellNavItem[]>(() => {
       icon: "cartCheck",
       active: isUnder(SHOP_PATH),
     },
-    {
-      key: "pantry",
-      label: i18n.t("app-shell.pantry"),
-      // The mobile tab bar's six tabs share a 360 px phone: "Garde-manger" would not fit.
-      shortLabel: i18n.t("app-shell.pantry-short"),
-      to: PANTRY_PATH,
-      icon: "fridgeOutline",
-      active: isUnder(PANTRY_PATH),
-    },
+  ];
+});
+
+/** What is at home: food and bottles. */
+const stockItems = computed<AppShellNavItem[]>(() => {
+  if (!isOwnGroup.value) {
+    return [];
+  }
+  return [
+    { key: "pantry", label: i18n.t("app-shell.pantry"), to: PANTRY_PATH, icon: "fridgeOutline", active: isUnder(PANTRY_PATH) },
     { key: "bar", label: i18n.t("app-shell.bar"), to: BAR_PATH, icon: "glassCocktail", active: isUnder(BAR_PATH) },
   ];
 });
+
+const railItems = computed(() => [...everydayItems.value, ...stockItems.value]);
+
+// The phone's tab opens whichever of the two was used last.
+const lastStock = useStorage(LAST_STOCK_KEY, "pantry");
+watch(() => stockItems.value.find(item => item.active)?.key, (key) => {
+  if (key) {
+    lastStock.value = key;
+  }
+}, { immediate: true });
+
+/** Five tabs at most on phones, wide enough for a thumb: Pantry and Bar share the last one. */
+const tabItems = computed<AppShellNavItem[]>(() => {
+  const [pantry, bar] = stockItems.value;
+  if (!pantry || !bar) {
+    return everydayItems.value;
+  }
+  return [
+    ...everydayItems.value,
+    {
+      key: "stock",
+      label: i18n.t("app-shell.stock"),
+      to: lastStock.value === "bar" ? bar.to : pantry.to,
+      icon: "fridgeOutline",
+      active: pantry.active || bar.active,
+    },
+  ];
+});
+
+/** On phones the two pages' title is the switch between them; a page below them (a cocktail) keeps its own title. */
+const stockSections = computed(() =>
+  (stockItems.value.some(item => item.to === currentPath.value) ? stockItems.value : []));
 
 const secondaryItems = computed<AppShellNavItem[]>(() => {
   if (!loggedIn.value) {
@@ -215,21 +233,6 @@ const addItems = computed<AppShellMenuItem[]>(() => {
     { key: "bottle", label: i18n.t("app-shell.add-bottle"), to: `${BAR_PATH}?tab=bottles&add=1`, icon: "bottle" },
   );
   return items;
-});
-
-/**
- * Pages that pin their own action above the tab bar (a shopping list's and the pantry's add field, a recipe's
- * Start cooking, the editor's Save) keep that spot: the floating "+" would cover it. Bar has its own Add.
- */
-const showFab = computed(() => {
-  if (!addItems.value.length) {
-    return false;
-  }
-  const ownBottomAction = currentPath.value.startsWith(`${SHOP_PATH}/`)
-    || isUnder(PANTRY_PATH)
-    || isUnder(BAR_PATH)
-    || isUnder(`${todayPath.value}/r`);
-  return !ownBottomAction;
 });
 
 const languageOpen = ref(false);
@@ -316,7 +319,6 @@ function search(query: string) {
   /* Room the floating mobile tab bar takes at the bottom (12 px inset + ~70 px bar + 14 px air). Pages pin
      their own floating actions at this offset. */
   --ds-tabbar-clearance: calc(var(--ds-space) * 12 + env(safe-area-inset-bottom));
-  --ds-shell-fab: calc(var(--ds-space) * 7);
 
   background: var(--ds-bg);
   color: var(--ds-text);
@@ -347,33 +349,6 @@ function search(query: string) {
     /* Bottom padding clears the floating tab bar. */
     padding: calc(var(--ds-space) * 2) calc(var(--ds-space) * 2) var(--ds-tabbar-clearance);
   }
-
-  /* ...and the floating "+" above it. */
-  .ds-shell--fab .ds-shell__column {
-    padding-bottom: calc(var(--ds-tabbar-clearance) + var(--ds-shell-fab) + var(--ds-space));
-  }
-}
-
-.ds-shell__fab {
-  position: fixed;
-  right: calc(var(--ds-space) * 2);
-  bottom: var(--ds-tabbar-clearance);
-  /* Same layer as the tab bar: above page content, below Vuetify overlays and dialogs. */
-  z-index: 1005;
-}
-
-/* Ink, not saffron: Home's Tonight board is the screen's single accent. */
-.ds-shell__fab :deep(.ds-shell__fab-button) {
-  display: grid;
-  place-items: center;
-  width: var(--ds-shell-fab);
-  height: var(--ds-shell-fab);
-  border: 0;
-  border-radius: var(--ds-radius-card);
-  background: var(--ds-text);
-  color: var(--ds-bg);
-  box-shadow: var(--ds-shadow-float);
-  cursor: pointer;
 }
 </style>
 

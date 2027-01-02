@@ -1368,7 +1368,7 @@
     "plan": "Plan",
     "shop": "Shop",
     "pantry": "Pantry",
-    "pantry-short": "Pantry",
+    "stock": "Stock",
     "bar": "Bar",
     "connections": "Connections",
     "settings": "Settings",
@@ -1393,7 +1393,8 @@
     "display-settings": "Language and theme",
     "household": "Household",
     "today-short": "Today",
-    "add-bottle": "Add a bottle"
+    "add-bottle": "Add a bottle",
+    "stock-sections": "Pantry and bar"
   },
   "home-today": {
     "tonight": "Tonight",

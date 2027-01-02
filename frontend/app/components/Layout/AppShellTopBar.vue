@@ -7,9 +7,21 @@
     >
       {{ brandName }}
     </NuxtLink>
-    <div class="ds-topbar__title">
+    <div class="ds-topbar__title" :class="{ 'ds-desktop-only': sections.length }">
       <slot name="title" />
     </div>
+    <!-- Two pages behind one tab: the title is the switch between them. -->
+    <nav v-if="sections.length" class="ds-topbar__sections ds-mobile-only" :aria-label="$t('app-shell.stock-sections')">
+      <NuxtLink
+        v-for="section in sections"
+        :key="section.key"
+        :to="section.to"
+        class="ds-topbar__section ds-focus"
+        :aria-current="section.active ? 'page' : undefined"
+      >
+        {{ section.label }}
+      </NuxtLink>
+    </nav>
 
     <div class="ds-topbar__actions">
       <form
@@ -35,10 +47,10 @@
         <kbd class="ds-topbar__kbd" :title="$t('app-shell.search-shortcut-hint', { shortcut: shortcutLabel })">{{ shortcutLabel }}</kbd>
       </form>
 
-      <!-- Desktop create menu; mobile has the same menu on a floating button above the tab bar. -->
+      <!-- Up here on phones too: a floating button always hides something. -->
       <AppShellMenu
         v-if="addItems.length"
-        class="ds-topbar__add ds-desktop-only"
+        class="ds-topbar__add"
         :items="addItems"
         :label="$t('app-shell.add')"
         :trigger-label="$t('app-shell.add')"
@@ -53,7 +65,7 @@
       <!-- Mobile has no rail, so the account menu lives here. -->
       <AppShellMenu
         v-if="userItems.length"
-        class="ds-mobile-only"
+        class="ds-topbar__account ds-mobile-only"
         :items="userItems"
         :label="$t('app-shell.account')"
         :trigger-label="$t('app-shell.account')"
@@ -73,18 +85,21 @@ import { useId, useTemplateRef } from "vue";
 import { useEventListener } from "@vueuse/core";
 import AppShellMenu from "./AppShellMenu.vue";
 import DsIcon from "~/components/Design/DsIcon.vue";
-import type { AppShellMenuItem } from "~/types/application-types";
+import type { AppShellMenuItem, AppShellNavItem } from "~/types/application-types";
 
 withDefaults(defineProps<{
-  /** Shown on mobile only, where there is no rail to carry the brand. */
+  /** Shown on mobile only, where there is no rail to carry the brand; left out when the page has a title. */
   brandName?: string;
   homeTo?: string;
+  /** Pages sharing one tab on mobile. */
+  sections?: AppShellNavItem[];
   showSearch?: boolean;
   addItems?: AppShellMenuItem[];
   userItems?: AppShellMenuItem[];
 }>(), {
   brandName: undefined,
   homeTo: "/",
+  sections: () => [],
   showSearch: true,
   addItems: () => [],
   userItems: () => [],
@@ -141,6 +156,9 @@ defineExpose({ focus });
 
 <style scoped>
 .ds-topbar {
+  position: relative;
+  /* Its menus open over the page. */
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: calc(var(--ds-space) * 3);
@@ -165,6 +183,32 @@ defineExpose({ focus });
   font-variation-settings: "wdth" 92;
   letter-spacing: -0.02em;
   line-height: 1.15;
+}
+
+.ds-topbar__sections {
+  display: flex;
+  gap: calc(var(--ds-space) * 2);
+  min-width: 0;
+}
+
+.ds-topbar__section {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: var(--ds-radius-ctl);
+  color: var(--ds-text-2);
+  font-size: var(--ds-t-5);
+  font-weight: 700;
+  font-variation-settings: "wdth" 92;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.ds-topbar__section[aria-current="page"] {
+  color: var(--ds-text);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
 }
 
 .ds-topbar__title:empty {
@@ -233,7 +277,7 @@ defineExpose({ focus });
   white-space: nowrap;
 }
 
-/* Ink, not saffron, like the mobile "+". */
+/* Ink, not saffron: the page keeps its one accent. */
 .ds-topbar__actions :deep(.ds-topbar__plus) {
   display: grid;
   place-items: center;
@@ -259,7 +303,22 @@ defineExpose({ focus });
 
 @media (max-width: 1023px) {
   .ds-topbar {
+    gap: calc(var(--ds-space) * 2);
     margin-bottom: calc(var(--ds-space) * 2);
+  }
+
+  .ds-topbar__actions {
+    gap: calc(var(--ds-space) * 0.5);
+  }
+
+  /* The menu hangs from the whole bar, not from the button: long labels would run off a narrow screen. */
+  .ds-topbar .ds-topbar__add {
+    position: static;
+  }
+
+  .ds-topbar__actions :deep(.ds-topbar__icon) {
+    min-width: 44px;
+    min-height: 44px;
   }
 
   /* Up to three lines on mobile (the brand and the actions share the row), so a list or recipe name is read

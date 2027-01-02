@@ -143,15 +143,32 @@ describe("AppShell", () => {
     expect(link(wrapper, ".ds-rail", "Shop").attributes("aria-current")).toBeUndefined();
   });
 
-  test("Bar is a destination on desktop and phone, marked on its pages, where the floating add button makes room", async () => {
-    route.path = "/household/bar/abc";
+  test("on phones Pantry and Bar share a tab, whose page title switches between them", async () => {
+    route.path = "/household/bar";
     const wrapper = render();
+    const sections = () => wrapper.findAll(".ds-topbar__section").map(a => [a.text(), a.attributes("href"), a.attributes("aria-current")]);
 
-    expect(link(wrapper, ".ds-rail", "Bar").attributes("href")).toBe("/household/bar");
     expect(link(wrapper, ".ds-rail", "Bar").attributes("aria-current")).toBe("page");
-    expect(link(wrapper, ".ds-tabbar", "Bar").attributes("href")).toBe("/household/bar");
-    expect(link(wrapper, ".ds-tabbar", "Bar").attributes("aria-current")).toBe("page");
-    expect(wrapper.find(".ds-shell__fab").exists()).toBe(false);
+    expect(link(wrapper, ".ds-tabbar", "Stock").attributes("aria-current")).toBe("page");
+    expect(sections()).toEqual([["Pantry", "/household/pantry", undefined], ["Bar", "/household/bar", "page"]]);
+
+    // A cocktail's page shows its own title.
+    route.path = "/household/bar/abc";
+    await flushPromises();
+    expect(sections()).toEqual([]);
+    expect(link(wrapper, ".ds-tabbar", "Stock").attributes("aria-current")).toBe("page");
+  });
+
+  test("the shared tab opens the one used last", async () => {
+    route.path = "/household/bar";
+    const wrapper = render();
+    route.path = "/g/home";
+    await flushPromises();
+    expect(link(wrapper, ".ds-tabbar", "Stock").attributes("href")).toBe("/household/bar");
+
+    route.path = "/household/pantry";
+    await flushPromises();
+    expect(link(wrapper, ".ds-tabbar", "Stock").attributes("href")).toBe("/household/pantry");
   });
 
   test("visitors of a public group see no Bar", () => {
@@ -161,14 +178,14 @@ describe("AppShell", () => {
     expect(wrapper.findAll("a").map(a => a.attributes("href"))).not.toContain("/household/bar");
   });
 
-  test("the tab bar carries the six primary destinations", async () => {
+  test("the tab bar carries five destinations", async () => {
     route.path = "/household/pantry";
     const wrapper = render();
 
     const labels = wrapper.findAll(".ds-tabbar a").map(a => a.text().trim());
-    expect(labels).toEqual(["Today", "Recipes", "Plan", "Shop", "Pantry", "Bar"]);
-    expect(link(wrapper, ".ds-tabbar", "Pantry").attributes("href")).toBe("/household/pantry");
-    expect(link(wrapper, ".ds-tabbar", "Pantry").attributes("aria-current")).toBe("page");
+    expect(labels).toEqual(["Today", "Recipes", "Plan", "Shop", "Stock"]);
+    expect(link(wrapper, ".ds-tabbar", "Stock").attributes("href")).toBe("/household/pantry");
+    expect(link(wrapper, ".ds-tabbar", "Stock").attributes("aria-current")).toBe("page");
   });
 
   test("marks only the active destination with aria-current=page", () => {
@@ -237,7 +254,7 @@ describe("AppShell", () => {
 
   test("the add button opens a menu and Escape closes it, returning focus", async () => {
     const wrapper = render();
-    const trigger = wrapper.find(".ds-shell__fab button[aria-haspopup=menu]");
+    const trigger = wrapper.find(".ds-topbar__add button[aria-haspopup=menu]");
 
     expect(trigger.attributes("aria-expanded")).toBe("false");
     expect(wrapper.find("[role=menu]").exists()).toBe(false);
@@ -270,7 +287,7 @@ describe("AppShell", () => {
 
   test("arrow keys move through the add menu", async () => {
     const wrapper = render();
-    await wrapper.find(".ds-shell__fab button[aria-haspopup=menu]").trigger("click");
+    await wrapper.find(".ds-topbar__add button[aria-haspopup=menu]").trigger("click");
     const menu = wrapper.find("[role=menu]");
     const items = wrapper.findAll("[role=menuitem]");
 
@@ -287,50 +304,24 @@ describe("AppShell", () => {
 
     const labels = wrapper.findAll(".ds-tabbar a").map(a => a.text().trim());
     expect(labels).toEqual(["Recipes"]);
-    expect(wrapper.find(".ds-shell__fab button[aria-haspopup=menu]").exists()).toBe(false);
+    expect(wrapper.find(".ds-topbar__add button[aria-haspopup=menu]").exists()).toBe(false);
     expect(wrapper.find(".ds-rail").text()).not.toContain("Connections");
     expect(wrapper.find(".ds-rail").text()).not.toContain("Pantry");
     expect(wrapper.find(".ds-rail").text()).toContain("Log in");
   });
 
-  test("mobile floats its add button above the tab bar; desktop has its own in the top bar", async () => {
-    const wrapper = render();
-    const trigger = wrapper.find(".ds-topbar__add button[aria-haspopup=menu]");
-
-    expect(wrapper.find(".ds-shell__fab").classes()).toContain("ds-mobile-only");
-    expect(wrapper.find(".ds-topbar__add").classes()).toContain("ds-desktop-only");
-    expect(wrapper.find(".ds-tabbar button").exists()).toBe(false);
-
-    await trigger.trigger("click");
-    expect(wrapper.findAll("[role=menu] [role=menuitem]").map(i => i.text().trim())).toEqual([
-      "Add recipe from URL",
-      "Create recipe",
-      "Add to plan",
-      "Add to shopping list",
-      "Add to pantry",
-      "Add a bottle",
-    ]);
-  });
-
   test.each([
+    ["today", "/g/home"],
     ["a shopping list", "/shopping-lists/abc"],
-    ["the pantry", "/household/pantry"],
+    ["the bar", "/household/bar"],
     ["a recipe", "/g/home/r/roast-chicken"],
-    ["the recipe editor", "/g/home/r/roast-chicken/edit"],
-  ])("the floating add button stays off %s, which pins its own action there", (_page, path) => {
+  ])("the add button is in the top bar on %s, on phones too, and nothing floats over the page", (_page, path) => {
     route.path = path;
     const wrapper = render();
 
-    expect(wrapper.find(".ds-shell__fab").exists()).toBe(false);
-    expect(wrapper.find(".ds-shell").classes()).not.toContain("ds-shell--fab");
-  });
-
-  test("the shopping lists overview keeps the floating add button", () => {
-    route.path = "/shopping-lists";
-    const wrapper = render();
-
-    expect(wrapper.find(".ds-shell__fab").exists()).toBe(true);
-    expect(wrapper.find(".ds-shell").classes()).toContain("ds-shell--fab");
+    expect(wrapper.find(".ds-topbar__add button[aria-haspopup=menu]").exists()).toBe(true);
+    expect(wrapper.find(".ds-topbar__add").classes()).not.toContain("ds-desktop-only");
+    expect(wrapper.findAll("button[aria-label='Add']")).toHaveLength(1);
   });
 
   test("the add menu leaves out group links until the group is known", async () => {
@@ -339,7 +330,7 @@ describe("AppShell", () => {
     route.params = {};
     const wrapper = render();
 
-    await wrapper.find(".ds-shell__fab button[aria-haspopup=menu]").trigger("click");
+    await wrapper.find(".ds-topbar__add button[aria-haspopup=menu]").trigger("click");
     const hrefs = wrapper.findAll("[role=menuitem]").map(i => i.attributes("href"));
     expect(hrefs).toEqual(["/household/mealplan/planner/view", "/shopping-lists", "/household/pantry?add=1", "/household/bar?tab=bottles&add=1"]);
     expect(link(wrapper, ".ds-rail", "Today").attributes("aria-current")).toBe("page");
@@ -347,7 +338,7 @@ describe("AppShell", () => {
 
   const userTriggers = {
     "rail": ".ds-rail button[aria-haspopup=menu]",
-    "mobile top bar": ".ds-topbar .ds-mobile-only button[aria-haspopup=menu]",
+    "mobile top bar": ".ds-topbar__account button[aria-haspopup=menu]",
   };
 
   test.each(Object.entries(userTriggers))("the user menu opens from the %s", async (_where, selector) => {
@@ -448,7 +439,7 @@ describe("AppShell", () => {
     mocks.aiEnabled.value = true;
     const wrapper = render();
 
-    await wrapper.find(".ds-shell__fab button[aria-haspopup=menu]").trigger("click");
+    await wrapper.find(".ds-topbar__add button[aria-haspopup=menu]").trigger("click");
     const ai = wrapper.findAll("[role=menuitem]").find(i => i.text().trim() === "Import with AI");
     expect(ai?.attributes("href")).toBe("/g/home/r/create/ai");
   });

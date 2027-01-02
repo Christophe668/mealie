@@ -7,7 +7,7 @@
       class="ds-tabbar__link ds-focus"
       :aria-current="item.active ? 'page' : undefined"
     >
-      <DsIcon :name="item.icon" :size="22" />
+      <DsIcon :name="item.icon" :size="24" />
       <span class="ds-tabbar__label">{{ item.shortLabel || item.label }}</span>
     </NuxtLink>
   </nav>
@@ -42,22 +42,24 @@ defineProps<{
 
 .ds-tabbar__link {
   display: flex;
-  /* Sized by the label, so a long one ("Recipes", "Aujourd’hui") takes room from the short ones. */
-  flex: 1 1 auto;
+  /* Equal widths: every destination is as easy to hit as the next. */
+  flex: 1 1 0;
   flex-direction: column;
   align-items: center;
-  gap: calc(var(--ds-space) * 0.25);
-  /* A short label ("Bar") still gets a tab a thumb can hit. */
-  min-width: 40px;
-  padding: calc(var(--ds-space) * 0.75) 1px;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 56px;
+  padding: calc(var(--ds-space) * 0.5) 1px;
   border-radius: var(--ds-radius-ctl);
   color: var(--ds-text-2);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
+  line-height: 1.2;
   text-decoration: none;
 }
 
-/* A long translation shortens rather than pushes the add button off screen. */
+/* A long translation shortens rather than widens its tab. */
 .ds-tabbar__label {
   max-width: 100%;
   overflow: hidden;

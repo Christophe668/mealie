@@ -50,6 +50,10 @@ const initial = computed(() => Array.from(props.name.trim())[0]?.toLocaleUpperCa
 @media (max-width: 1023px) {
   /* Full-bleed on mobile: cancel the shell's 16 px gutter. */
   .read-hero {
+    /* Short enough that Start cooking, further down, is usually on the first screen. */
+    width: auto;
+    height: min(75vw, 24vh);
+    aspect-ratio: auto;
     margin-inline: calc(var(--ds-space) * -2);
     border-radius: 0;
   }

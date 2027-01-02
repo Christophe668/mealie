@@ -1,6 +1,5 @@
 <template>
-  <!-- With no facts, only the desktop button is left; mobile has its own sticky one. -->
-  <div class="read-facts" :class="{ 'ds-desktop-only': !hasFacts }">
+  <div v-if="hasFacts || cookTo" class="read-facts">
     <ul v-if="hasFacts" class="read-facts__list" role="list">
       <li v-for="line in lines" :key="line.key" class="read-facts__line">
         {{ line.text }}
@@ -39,7 +38,7 @@
 
     <DsButton
       v-if="cookTo"
-      class="read-facts__cook ds-desktop-only"
+      class="read-facts__cook"
       size="lg"
       block
       :to="cookTo"
@@ -57,7 +56,7 @@ import type { Recipe } from "~/lib/api/types/recipe";
 
 const props = withDefaults(defineProps<{
   recipe: Recipe;
-  /** Link for the desktop "Start cooking" button (the screen's one accent); empty hides it. */
+  /** Link for the "Start cooking" button (the screen's one accent); empty hides it. */
   cookTo?: string;
 }>(), {
   cookTo: "",

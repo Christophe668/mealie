@@ -116,13 +116,6 @@
           class="read__comments read__block"
         />
       </div>
-
-      <!-- Mobile's one accent. Last in the flow so it stays pinned above the tab bar while you read. -->
-      <div v-if="cookTo" class="read__cook-bar ds-mobile-only">
-        <DsButton size="lg" block :to="cookTo">
-          {{ $t("recipe-read.start-cooking") }}
-        </DsButton>
-      </div>
     </div>
 
     <MealPlanAddRecipeDialog
@@ -221,7 +214,6 @@ import RecipeReadIngredients from "./RecipeReadIngredients.vue";
 import RecipeReadNutrition from "./RecipeReadNutrition.vue";
 import RecipeReadRating from "./RecipeReadRating.vue";
 import RecipeReadSteps from "./RecipeReadSteps.vue";
-import DsButton from "~/components/Design/DsButton.vue";
 import DsChip from "~/components/Design/DsChip.vue";
 import SafeMarkdown from "~/components/global/SafeMarkdown.vue";
 import PantryItemDialog from "~/components/Domain/Pantry/PantryItemDialog.vue";
@@ -738,9 +730,6 @@ async function deleteRecipe() {
   .read__comments {
     order: 9;
   }
-  .read__cook-bar {
-    order: 10;
-  }
 
   .read__title {
     font-size: var(--ds-t-6);
@@ -748,17 +737,6 @@ async function deleteRecipe() {
 
   .read__block {
     margin-top: 0;
-  }
-
-  /* The shell's tab-bar clearance: pinned just above the floating tab bar. */
-  .read__cook-bar {
-    position: sticky;
-    bottom: var(--ds-tabbar-clearance);
-    z-index: 2;
-  }
-
-  .read__cook-bar :deep(.ds-btn) {
-    box-shadow: var(--ds-shadow-float);
   }
 }
 </style>

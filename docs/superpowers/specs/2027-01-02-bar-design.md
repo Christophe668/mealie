@@ -183,6 +183,6 @@ A bottle can have one photo, stored and served like a cocktail's.
 
 Replaces the navigation and bottle list of § 7.
 
-- **Navigation:** Bar is the sixth tab on phones, so it is one tap from anywhere; the link on Today is gone. To make room at 360 px the first tab reads "Accueil" in French. The "+" menu has "Add a bottle" (`/household/bar?tab=bottles&add=1`).
+- **Navigation:** Bar shares the phone tab "Réserve" (Stock) with the pantry. The tab reopens the one used last, and a switch at the top of both pages goes to the other. A tab of its own came first, but six tabs were too small. The link on Today is gone. The "+" menu has "Add a bottle" (`/household/bar?tab=bottles&add=1`).
 - **Bottles** are a photo grid by family (gin, rum, whisky, other spirits, wines and aperitifs, liqueurs, syrups and bitters), with a search and chips for one family or for what runs low. Kinds are too many to browse by: about 35 for 52 bottles. The family is worked out from the kind (`frontend/app/lib/bar/bottles.ts`), not stored; an unknown kind counts as a liqueur. Searching "rhum" also finds "aged rum", through the family's name.
 - **Tapping a bottle** opens a sheet: level in one tap, Opened today, Edit, Remove. The form is one step further.
