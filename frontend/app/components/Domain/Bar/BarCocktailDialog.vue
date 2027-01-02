@@ -370,6 +370,17 @@ async function submit() {
   grid-column: 1 / -1;
 }
 
+/* On a phone, "vermouth rouge" needs a line of its own. */
+@media (max-width: 479px) {
+  .cocktail-form__row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .cocktail-form__name {
+    grid-column: 1 / -1;
+  }
+}
+
 .cocktail-form__row-foot {
   display: flex;
   align-items: center;
