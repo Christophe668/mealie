@@ -41,7 +41,7 @@ interface RecipeExplorerSearchState {
   search: () => Promise<void>;
   reset: () => void;
   toggleOrderDirection: () => void;
-  setOrderBy: (value: string) => void;
+  setOrderBy: (value: string, direction?: "asc" | "desc") => void;
   setRandomOrderBy: () => void;
   filterItems: (item: RecipeCategory | RecipeTag | RecipeTool, urlPrefix: string) => void;
   initialize: () => Promise<void>;
@@ -200,13 +200,16 @@ function createRecipeExplorerSearchState(groupSlug: ComputedRef<string>): Recipe
     sortPreferences.value.orderDirection = state.value.orderDirection;
   }
 
-  function setOrderBy(value: string) {
+  // Both are stored at once: storage drops a second change that follows in the same tick.
+  function setOrderBy(value: string, direction = state.value.orderDirection) {
     if (!isOwnGroup.value && value === "last_made") {
       value = queryDefaults.orderBy;
     }
 
     state.value.orderBy = value;
+    state.value.orderDirection = direction;
     sortPreferences.value.orderBy = value;
+    sortPreferences.value.orderDirection = direction;
   }
 
   async function search() {

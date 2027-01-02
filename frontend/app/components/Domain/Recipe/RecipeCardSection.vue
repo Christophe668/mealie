@@ -115,52 +115,55 @@
     </v-row>
     <div v-if="recipes && ready">
       <div class="mt-2">
-        <v-row v-if="!useMobileCards">
-          <v-col
-            v-for="recipe in recipes"
-            :key="recipe.id!"
-            :sm="6"
-            :md="6"
-            :lg="4"
-            :xl="3"
+        <!-- A page can draw the loaded recipes its own way; loading and scrolling stay here. -->
+        <slot name="cards">
+          <v-row v-if="!useMobileCards">
+            <v-col
+              v-for="recipe in recipes"
+              :key="recipe.id!"
+              :sm="6"
+              :md="6"
+              :lg="4"
+              :xl="3"
+            >
+              <RecipeCard
+                :name="recipe.name!"
+                :description="recipe.description!"
+                :slug="recipe.slug!"
+                :rating="recipe.rating!"
+                :image="recipe.image!"
+                :tags="recipe.tags!"
+                :recipe-id="recipe.id!"
+              />
+            </v-col>
+          </v-row>
+          <v-row
+            v-else
+            density="comfortable"
           >
-            <RecipeCard
-              :name="recipe.name!"
-              :description="recipe.description!"
-              :slug="recipe.slug!"
-              :rating="recipe.rating!"
-              :image="recipe.image!"
-              :tags="recipe.tags!"
-              :recipe-id="recipe.id!"
-            />
-          </v-col>
-        </v-row>
-        <v-row
-          v-else
-          density="comfortable"
-        >
-          <v-col
-            v-for="recipe in recipes"
-            :key="recipe.id!"
-            cols="12"
-            :sm="singleColumn ? '12' : '12'"
-            :md="singleColumn ? '12' : '6'"
-            :lg="singleColumn ? '12' : '4'"
-            :xl="singleColumn ? '12' : '3'"
-          >
-            <RecipeCardMobile
-              :name="recipe.name!"
-              :description="recipe.description!"
-              :slug="recipe.slug!"
-              :rating="recipe.rating!"
-              :image="recipe.image!"
-              :tags="recipe.tags!"
-              :recipe-id="recipe.id!"
-            />
-          </v-col>
-        </v-row>
+            <v-col
+              v-for="recipe in recipes"
+              :key="recipe.id!"
+              cols="12"
+              :sm="singleColumn ? '12' : '12'"
+              :md="singleColumn ? '12' : '6'"
+              :lg="singleColumn ? '12' : '4'"
+              :xl="singleColumn ? '12' : '3'"
+            >
+              <RecipeCardMobile
+                :name="recipe.name!"
+                :description="recipe.description!"
+                :slug="recipe.slug!"
+                :rating="recipe.rating!"
+                :image="recipe.image!"
+                :tags="recipe.tags!"
+                :recipe-id="recipe.id!"
+              />
+            </v-col>
+          </v-row>
+        </slot>
       </div>
-      <v-card v-intersect="infiniteScroll" variant="flat" />
+      <div v-intersect="infiniteScroll" />
     </div>
     <v-fade-transition>
       <AppLoader
@@ -494,6 +497,8 @@ async function navigateRandom() {
 
   router.push(`/g/${groupSlug.value}/r/${recipe.slug}`);
 }
+
+defineExpose({ navigateRandom });
 
 function toggleMobileCards() {
   preferences.value.useMobileCards = !preferences.value.useMobileCards;

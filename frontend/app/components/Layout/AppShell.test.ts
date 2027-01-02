@@ -220,6 +220,13 @@ describe("AppShell", () => {
     expect(mocks.push).toHaveBeenCalledWith({ path: "/g/home/recipes", query: { search: "chicken" } });
   });
 
+  test("the recipes page has its own search, so the top bar shows none there", () => {
+    route.path = "/g/home/recipes/";
+    const wrapper = render();
+
+    expect(wrapper.find(".ds-topbar__search").exists()).toBe(false);
+  });
+
   test("an empty search does nothing", async () => {
     const wrapper = render();
 

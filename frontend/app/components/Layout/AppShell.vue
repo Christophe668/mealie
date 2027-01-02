@@ -22,6 +22,7 @@
         <AppShellTopBar
           :brand-name="brandName"
           :home-to="todayPath"
+          :show-search="currentPath !== recipesPath"
           :add-items="addItems"
           :user-items="mobileMenuItems"
           @search="search"
