@@ -212,6 +212,8 @@ def test_filter_query_excluding_food_label_excludes_the_whole_recipe():
     [
         ("pantry_items.name", Household),
         ("pantry_items.created_at", Household),
+        ("bar_bottles.name", Household),
+        ("bar_cocktails.name", Household),
         ("recipe_feedback.created_at", Household),
         ("household.pantry_items.name", User),
         ("household.recipe_feedback.created_at", User),

@@ -1,3 +1,4 @@
+from .bar import BarBottle, BarCocktail, BarCocktailIngredient
 from .cookbook import CookBook
 from .events import GroupEventNotifierModel, GroupEventNotifierOptionsModel
 from .household import Household
@@ -20,6 +21,9 @@ from .shopping_list import (
 from .webhooks import GroupWebhooksModel
 
 __all__ = [
+    "BarBottle",
+    "BarCocktail",
+    "BarCocktailIngredient",
     "CookBook",
     "GroupEventNotifierModel",
     "GroupEventNotifierOptionsModel",

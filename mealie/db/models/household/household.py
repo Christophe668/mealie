@@ -17,6 +17,8 @@ if TYPE_CHECKING:
     from ..recipe import IngredientFoodModel, RecipeModel, Tool
     from ..users import User
     from . import (
+        BarBottle,
+        BarCocktail,
         CookBook,
         GroupEventNotifierModel,
         GroupInviteToken,
@@ -75,6 +77,10 @@ class Household(SqlAlchemyBase, BaseMixins):
     # (or `user.household.recipe_feedback.*` on recipes) would be an oracle on another household's data. The same
     # holds for `member_profiles` and `meal_preferences` (`household.member_profiles.name` on members).
     pantry_items: Mapped[list[PantryItem]] = orm.relationship("PantryItem", **COMMON_ARGS, info={"filterable": False})
+    bar_bottles: Mapped[list[BarBottle]] = orm.relationship("BarBottle", **COMMON_ARGS, info={"filterable": False})
+    bar_cocktails: Mapped[list[BarCocktail]] = orm.relationship(
+        "BarCocktail", **COMMON_ARGS, info={"filterable": False}
+    )
     recipe_feedback: Mapped[list[RecipeFeedback]] = orm.relationship(
         "RecipeFeedback", **COMMON_ARGS, info={"filterable": False}
     )

@@ -10,6 +10,7 @@ from mealie.db.models.group import Group, ReportEntryModel, ReportModel
 from mealie.db.models.group.ai_providers import AIPromptOverride, AIProvider, AIProviderSettings
 from mealie.db.models.group.exports import GroupDataExportsModel
 from mealie.db.models.group.preferences import GroupPreferencesModel
+from mealie.db.models.household.bar import BarBottle, BarCocktail
 from mealie.db.models.household.cookbook import CookBook
 from mealie.db.models.household.events import GroupEventNotifierModel
 from mealie.db.models.household.household import Household
@@ -42,6 +43,7 @@ from mealie.db.models.users import LongLiveToken, User
 from mealie.db.models.users.password_reset import PasswordResetModel
 from mealie.db.models.users.user_to_recipe import UserToRecipe
 from mealie.repos.repository_ai_provider import GroupRepositoryAIPromptOverride, GroupRepositoryAIProvider
+from mealie.repos.repository_bar import RepositoryBarBottles, RepositoryBarCocktails
 from mealie.repos.repository_cookbooks import RepositoryCookbooks
 from mealie.repos.repository_foods import RepositoryFood
 from mealie.repos.repository_household import RepositoryHousehold, RepositoryHouseholdRecipes
@@ -54,6 +56,7 @@ from mealie.schema.cookbook.cookbook import ReadCookBook
 from mealie.schema.group.ai_providers import AIPromptOverrideOut, AIProviderOut, AIProviderSettingsOut
 from mealie.schema.group.group_exports import GroupDataExport
 from mealie.schema.group.group_preferences import ReadGroupPreferences
+from mealie.schema.household.bar import BarBottleOut, BarCocktailRecord
 from mealie.schema.household.group_events import GroupEventNotifierOut
 from mealie.schema.household.group_recipe_action import GroupRecipeActionOut
 from mealie.schema.household.group_shopping_list import (
@@ -482,6 +485,28 @@ class AllRepositories:
             PK_ID,
             PantryItem,
             PantryItemOut,
+            group_id=self.group_id,
+            household_id=self.household_id,
+        )
+
+    @cached_property
+    def bar_bottles(self) -> RepositoryBarBottles:
+        return RepositoryBarBottles(
+            self.session,
+            PK_ID,
+            BarBottle,
+            BarBottleOut,
+            group_id=self.group_id,
+            household_id=self.household_id,
+        )
+
+    @cached_property
+    def bar_cocktails(self) -> RepositoryBarCocktails:
+        return RepositoryBarCocktails(
+            self.session,
+            PK_ID,
+            BarCocktail,
+            BarCocktailRecord,
             group_id=self.group_id,
             household_id=self.household_id,
         )

@@ -8,7 +8,6 @@ its own way.
 """
 
 from collections.abc import Awaitable, Callable
-from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -18,6 +17,7 @@ from mealie.db.models.recipe.recipe import RecipeModel
 from mealie.lang.providers import Translator
 from mealie.repos.repository_factory import AllRepositories
 from mealie.schema.recipe.recipe import Recipe
+from mealie.services.claude_context.text_limits import normalise_source_url
 from mealie.services.recipe.recipe_service import RecipeService
 from mealie.services.scraper.scraped_extras import ScrapedExtras, ScraperContext
 from mealie.services.scraper.scraper import create_from_html
@@ -70,15 +70,6 @@ async def import_from_web(
             recipe.recipe_category = extras.use_categories(ScraperContext(repos))
 
     return service.create_one(recipe)
-
-
-def normalise_source_url(url: str) -> str:
-    """The form two source URLs are compared in: scheme and host lower-cased, the fragment and a
-    trailing "/" dropped, the query string kept (a different query is a different page).
-
-    "HTTPS://Example.com/r/#step-2" and "https://example.com/r" are the same; "…/r?page=2" isn't."""
-    parts = urlsplit(url.strip())
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), parts.query, ""))
 
 
 def find_imported_recipe(session: Session, group_id: UUID, url: str) -> UUID | None:

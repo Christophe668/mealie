@@ -16,7 +16,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Annotated, Any, Literal
-from urllib.parse import urlsplit
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -43,6 +42,18 @@ from mealie.schema.recipe.recipe_ingredient import (
 from mealie.schema.recipe.recipe_notes import RecipeNote
 from mealie.schema.recipe.recipe_step import IngredientReferences, RecipeStep
 from mealie.schema.user.user import DEFAULT_INTEGRATION_ID, PrivateUser
+from mealie.services.claude_context.text_limits import (
+    CONTROL_CHARS,
+    MAX_INGREDIENTS,
+    MAX_LINE,
+    MAX_NAME,
+    MAX_QUANTITY,
+    MAX_RECIPE_NAME,
+    MAX_TEXT,
+    MAX_URL,
+    printable,
+    web_url,
+)
 from mealie.services.event_bus_service.event_bus_service import EventBusService
 from mealie.services.event_bus_service.event_types import EventOperation, EventRecipeData, EventTypes
 from mealie.services.matching import find_match
@@ -54,7 +65,6 @@ from mealie.services.urls import url_constructors as urls
 
 logger = get_logger(__name__)
 
-MAX_INGREDIENTS = 100
 MAX_STEPS = 100
 MAX_TAGS = 20
 # The spec caps tags only; categories, tools and notes get the same cap so no list is unbounded.
@@ -63,26 +73,9 @@ MAX_NOTES = 20
 MAX_MINUTES = 1440
 MAX_SERVINGS = 100
 MIN_SERVINGS = 0.01
-MAX_QUANTITY = 100_000
 SIMILAR_LIMIT = 3
 
-MAX_NAME = 100  # food, unit, organizer, step title, ingredient section, note title, yield
-MAX_RECIPE_NAME = 200
-MAX_LINE = 300  # a plain ingredient line, an ingredient note
-MAX_TEXT = 5000  # step text, note text, description
-MAX_URL = 2000
 SMALLEST_QUANTITY = 0.001  # Mealie reads quantities back rounded to 3 decimals
-
-
-# C0 control characters other than tab, newline and carriage return; PostgreSQL refuses NUL in text
-_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
-
-
-def _printable(text: str) -> str:
-    """Refuses control characters and turns Windows (CRLF) and old Mac (CR) line ends into newlines."""
-    if _CONTROL_CHARS.search(text):
-        raise ValueError("text must not contain control characters (only tab and line breaks are allowed)")
-    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _capped(max_length: int, min_length: int = 1) -> StringConstraints:
@@ -90,9 +83,9 @@ def _capped(max_length: int, min_length: int = 1) -> StringConstraints:
 
 
 # Strings that must not be blank, with a length cap; surrounding whitespace is dropped.
-ShortText = Annotated[str, _capped(MAX_NAME), AfterValidator(_printable)]
-Line = Annotated[str, _capped(MAX_LINE), AfterValidator(_printable)]
-LongText = Annotated[str, _capped(MAX_TEXT), AfterValidator(_printable)]
+ShortText = Annotated[str, _capped(MAX_NAME), AfterValidator(printable)]
+Line = Annotated[str, _capped(MAX_LINE), AfterValidator(printable)]
+LongText = Annotated[str, _capped(MAX_TEXT), AfterValidator(printable)]
 Minutes = Annotated[int, Field(ge=0, le=MAX_MINUTES)]
 
 
@@ -117,20 +110,13 @@ def _recipe_name(name: str) -> str:
     return name
 
 
-def _web_url(url: str) -> str:
-    parts = urlsplit(url)
-    if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
-        raise ValueError("source_url must be an http or https link")
-    return url
-
-
-RecipeName = Annotated[str, _capped(MAX_RECIPE_NAME), AfterValidator(_printable), AfterValidator(_recipe_name)]
+RecipeName = Annotated[str, _capped(MAX_RECIPE_NAME), AfterValidator(printable), AfterValidator(_recipe_name)]
 OrganizerName = Annotated[ShortText, AfterValidator(_sluggable)]
 FoodOrUnitName = Annotated[ShortText, AfterValidator(_matchable)]
-SourceUrl = Annotated[str, _capped(MAX_URL), AfterValidator(_printable), AfterValidator(_web_url)]
+SourceUrl = Annotated[str, _capped(MAX_URL), AfterValidator(printable), AfterValidator(web_url)]
 # may be empty (clears the field on an update)
-Description = Annotated[str, _capped(MAX_TEXT, min_length=0), AfterValidator(_printable)]
-YieldText = Annotated[str, _capped(MAX_NAME, min_length=0), AfterValidator(_printable)]
+Description = Annotated[str, _capped(MAX_TEXT, min_length=0), AfterValidator(printable)]
+YieldText = Annotated[str, _capped(MAX_NAME, min_length=0), AfterValidator(printable)]
 
 
 class _In(BaseModel):
@@ -536,7 +522,7 @@ class RecipeWriter:
     async def _import_line(self, line: RecipeIngredient) -> RecipeIngredient:
         """A scraped ingredient (its text is in `note`) parsed into quantity, unit and food. It keeps
         its section title and identity; one already structured, or empty, is left as it is."""
-        text = _CONTROL_CHARS.sub("", line.note or line.original_text or "").strip()
+        text = CONTROL_CHARS.sub("", line.note or line.original_text or "").strip()
         if line.food is not None or not text:
             return line
         parsable = len(text) <= MAX_LINE and not _SCIENTIFIC_NUMBER.search(text)
@@ -749,7 +735,7 @@ def _clean(text: str | None) -> str | None:
     """`text` without control characters (tab and line breaks stay; CR and CRLF become LF)."""
     if text is None:
         return None
-    return _CONTROL_CHARS.sub("", text).replace("\r\n", "\n").replace("\r", "\n")
+    return CONTROL_CHARS.sub("", text).replace("\r\n", "\n").replace("\r", "\n")
 
 
 _VOWELS = set("aeiou")
@@ -806,7 +792,7 @@ def usable_organizer_names(names: list[str]) -> list[str]:
     """Scraped tag or category names that can be stored: stripped, with a slug, at most 100 characters."""
     usable: list[str] = []
     for name in names:
-        name = _CONTROL_CHARS.sub("", name or "").strip()
+        name = CONTROL_CHARS.sub("", name or "").strip()
         if name and len(name) <= MAX_NAME and slugify(name):
             usable.append(name)
     return usable

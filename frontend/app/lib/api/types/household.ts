@@ -6,6 +6,8 @@
 /* Do not modify it by hand - just update the pydantic models and then re-run the script
 */
 
+export type BottleLevel = "full" | "low" | "out";
+export type CocktailStatus = "ready" | "almost" | "missing";
 export type FeedbackVerdict = "loved" | "ok" | "never_again";
 export type PantryOutcome = "used_up" | "some_left";
 export type PlanEntryType = "breakfast" | "lunch" | "dinner" | "side" | "snack" | "drink" | "dessert";
@@ -30,6 +32,100 @@ export interface AlreadyHaveRequest {
 export interface AlreadyHaveResult {
   removedItem: ShoppingListItemOut;
   createdPantryItem?: PantryItemOut | null;
+}
+export interface BarBottleCreate {
+  name: string;
+  kind: string;
+  level?: BottleLevel;
+  openedOn?: string | null;
+  note?: string | null;
+}
+export interface BarBottleOut {
+  id: string;
+  groupId: string;
+  householdId: string;
+  name: string;
+  kind: string;
+  level: BottleLevel;
+  openedOn?: string | null;
+  note?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+export interface BarBottleUpdate {
+  name: string;
+  kind: string;
+  level?: BottleLevel;
+  openedOn?: string | null;
+  note?: string | null;
+}
+export interface BarCocktailCreate {
+  name: string;
+  glass?: string | null;
+  instructions?: string | null;
+  note?: string | null;
+  sourceUrl?: string | null;
+  ingredients?: BarIngredientIn[];
+}
+export interface BarIngredientIn {
+  name: string;
+  quantity?: number | null;
+  unit?: string | null;
+  optional?: boolean;
+}
+export interface BarCocktailImport {
+  url: string;
+}
+export interface BarCocktailOut {
+  id: string;
+  groupId: string;
+  householdId: string;
+  name: string;
+  glass?: string | null;
+  instructions?: string | null;
+  note?: string | null;
+  sourceUrl?: string | null;
+  image?: string | null;
+  ingredients: BarIngredientOut[];
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  status: CocktailStatus;
+  missing: string[];
+}
+export interface BarIngredientOut {
+  name: string;
+  quantity?: number | null;
+  unit?: string | null;
+  optional?: boolean;
+  available: boolean;
+}
+export interface BarCocktailRecord {
+  id: string;
+  groupId: string;
+  householdId: string;
+  name: string;
+  glass?: string | null;
+  instructions?: string | null;
+  note?: string | null;
+  sourceUrl?: string | null;
+  image?: string | null;
+  ingredients?: BarIngredientRecord[];
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+export interface BarIngredientRecord {
+  name: string;
+  quantity?: number | null;
+  unit?: string | null;
+  optional?: boolean;
+}
+export interface BarCocktailUpdate {
+  name: string;
+  glass?: string | null;
+  instructions?: string | null;
+  note?: string | null;
+  sourceUrl?: string | null;
+  ingredients?: BarIngredientIn[];
 }
 export interface CookedFeedback {
   verdict: FeedbackVerdict;
