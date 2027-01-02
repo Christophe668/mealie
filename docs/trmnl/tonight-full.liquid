@@ -22,7 +22,8 @@
   .ms-date { font-size: .9em; }
   .ms-name { font-size: 2.3em; line-height: 1.08; font-weight: 600; margin-top: .4em; }
   .ms-facts { display: flex; flex-wrap: wrap; gap: .3em 1.1em; margin-top: .6em; font-size: 1.1em; }
-  .ms-photo { flex: 1 1 0; min-height: 0; max-height: 170px; width: 100%; object-fit: cover; border-radius: 8px; margin-top: .7em; }
+  /* the photo takes all the height the text leaves free, down to "Déjà là" */
+  .ms-photo { flex: 1 1 0; min-height: 0; width: 100%; object-fit: cover; border-radius: 8px; margin-top: .7em; }
   .ms-home { margin-top: auto; padding-top: .5em; border-top: 1px solid #000; font-size: .9em; }
   .ms-photo + .ms-home { margin-top: .6em; }
   .ms-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5em; border-bottom: 3px solid #000; padding-bottom: .25em; }
@@ -289,5 +290,8 @@
     }
     fit();
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fit); }
+    // TRMNL's servers run this before their styles have laid the page out (the column was 238 px, not 710),
+    // which hid the photo; run again once everything is loaded
+    window.addEventListener("load", fit);
   })();
 </script>
