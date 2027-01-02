@@ -409,6 +409,7 @@ async def update_pantry(
 ) -> dict[str, Any]:
     """Change the pantry in one call: removes, then updates, then adds. Every entry is validated first; if
     any is invalid (unknown key, bad date, unknown id) nothing is written.
+    For bottles of alcohol and cocktails, use the bar tools.
     add: [{name, food_id?, quantity?, unit?, location?, bought_on?, opened_on?, use_by?, source?, note?}];
     `unit` is a unit name, location is fridge|freezer|cupboard|other (default cupboard), source is
     manual|leftover|shopping (default manual). An addition matching an existing item (same food, or same

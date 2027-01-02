@@ -428,21 +428,12 @@ _NOTE = {"type": "object", "properties": {"title": _STR, "text": _STR}, "require
 IMAGE_MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024
 
 
-async def set_recipe_image_impl(ctx: McpContext, slug_or_id: str, image_url: str) -> dict[str, Any]:
-    """Find (group-wide) → check the user may edit it → download (Mealie's SSRF-guarded fetch, size
-    capped) → `update_recipe_image`, which validates and re-encodes the picture in a staging folder
-    before replacing the current one. Every failure leaves the recipe and its current image as they were."""
-    current = _find_recipe(ctx, slug_or_id)
-    if current is None:
-        raise not_found("recipe", slug_or_id)
-    service = RecipeService(ctx.repos, ctx.user, ctx.household, ctx.translator)
-    if not service.can_update([current.slug]):
-        raise McpToolError(CANT_EDIT)
-
+async def download_image(service: RecipeDataService, image_url: str, unchanged: str) -> tuple[bytes, str]:
+    """The picture at a link and its type, not written anywhere yet (Mealie's SSRF-guarded fetch, size
+    capped). Every failure is a readable error ending in `unchanged`, which says what was left alone."""
     host = urlsplit(image_url).hostname or image_url
-    unchanged = "The recipe's image was not changed."
     try:
-        downloaded = await RecipeDataService(current.id).fetch_image(image_url, max_bytes=IMAGE_MAX_DOWNLOAD_BYTES)
+        downloaded = await service.fetch_image(image_url, max_bytes=IMAGE_MAX_DOWNLOAD_BYTES)
     except InvalidDomainError as e:
         if str(e).startswith("could not resolve host"):
             raise McpToolError(f"Couldn't reach {host}: the site doesn't exist or is down. {unchanged}") from e
@@ -462,8 +453,22 @@ async def set_recipe_image_impl(ctx: McpContext, slug_or_id: str, image_url: str
             f"Couldn't download the image from {host}: the site didn't answer or refused it. "
             f"Try another image. {unchanged}"
         )
+    return downloaded
 
-    content, extension = downloaded
+
+async def set_recipe_image_impl(ctx: McpContext, slug_or_id: str, image_url: str) -> dict[str, Any]:
+    """Find (group-wide) → check the user may edit it → download (Mealie's SSRF-guarded fetch, size
+    capped) → `update_recipe_image`, which validates and re-encodes the picture in a staging folder
+    before replacing the current one. Every failure leaves the recipe and its current image as they were."""
+    current = _find_recipe(ctx, slug_or_id)
+    if current is None:
+        raise not_found("recipe", slug_or_id)
+    service = RecipeService(ctx.repos, ctx.user, ctx.household, ctx.translator)
+    if not service.can_update([current.slug]):
+        raise McpToolError(CANT_EDIT)
+
+    unchanged = "The recipe's image was not changed."
+    content, extension = await download_image(RecipeDataService(current.id), image_url, unchanged)
     if f".{extension}" not in img.IMAGE_EXTENSIONS:
         raise McpToolError(f"Mealie can't use {extension} images; pick a JPEG, PNG or WebP. {unchanged}")
     try:
@@ -518,7 +523,8 @@ async def create_recipe(
     notes: Annotated[Any, _schema({"type": "array", "items": _NOTE})] = None,
     source_url: Str = None,
 ) -> dict[str, Any]:
-    """Save a recipe you wrote (or adapted) to Mealie, owned by the user, in their household. When
+    """Save a recipe you wrote (or adapted) to Mealie, owned by the user, in their household.
+    For bottles of alcohol and cocktails, use the bar tools. When
     cooking for the household, check get_household_context first: respect every member's allergies
     and exclusions. Afterwards add_mealplan_entries can plan the new recipe, for tonight for example.
     ingredients (1-100): prefer structured entries {quantity?, unit?, food?, note?, section?} (food or
@@ -645,7 +651,8 @@ async def import_recipe_from_url(
     include_tags: Annotated[Any, _schema({"type": "boolean"})] = True,
 ) -> dict[str, Any]:
     """Import a recipe from a web page into Mealie with Mealie's own importer, owned by the user,
-    in their household. The ingredients are parsed into quantity, unit and food (lines it can't
+    in their household. For bottles of alcohol and cocktails, use the bar tools.
+    The ingredients are parsed into quantity, unit and food (lines it can't
     parse stay as notes), and a yield such as "4 servings" becomes the servings, so the shopping
     list and scaling work on it. The page's image is downloaded; include_tags (default true) adds
     the page's tags.
