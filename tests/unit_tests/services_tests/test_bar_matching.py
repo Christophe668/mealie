@@ -45,6 +45,11 @@ def _ingredients(*names: str) -> list[BarIngredientIn]:
         ("feuilles de menthe", "mint"),
         ("zeste d’orange", "orange"),
         ("Glaçons", "ice cubes"),
+        ("gin (such as Tanqueray)", "gin"),
+        ("lime juice, freshly squeezed", "lime"),
+        ("Top up with soda", "soda water"),
+        ("Compléter avec de l'eau gazeuse", "soda water"),
+        ("Allonger de tonic", "tonic water"),
     ],
 )
 def test_same_thing(a: str, b: str):

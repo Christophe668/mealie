@@ -17,6 +17,12 @@ from .vocabulary import ALWAYS_AVAILABLE, DESCRIPTORS, PARENTS, SYNONYMS
 _PART_OF = re.compile(r"^(?:jus|zeste|ecorce|quartier|rondelle|tranche|feuille)s? (?:de |d'|d )")
 # "lime juice", "orange twist", "mint leaves"
 _PART = re.compile(r" (?:juice|zest|peel|twist|wedge|wheel|slice|leaf|leave)s?$")
+# what doesn't name the thing: "gin (such as Tanqueray)", "lime juice, freshly squeezed"
+_ASIDE = re.compile(r"\s*\([^)]*\)|,.*$")
+# "top up with soda", "compléter avec de l'eau gazeuse"
+_TOP_UP = re.compile(
+    r"^(?:top(?:ped)?(?: up| off)? with|completer (?:avec|de)|allonger (?:avec|de|d')) ?(?:de l'|du |de la )?"
+)
 _ALTERNATIVES = re.compile(r"\s+(?:or|ou)\s+", re.IGNORECASE)
 
 
@@ -31,7 +37,8 @@ def _singular(word: str) -> str:
 
 
 def _simplified(name: str) -> str:
-    words = IngredientFoodModel.normalize(name).split()
+    thing = _ASIDE.sub("", name).strip() or name
+    words = _TOP_UP.sub("", IngredientFoodModel.normalize(thing)).split()
     # a name made only of descriptors ("frais") keeps them
     text = " ".join([word for word in words if word not in DESCRIPTORS] or words)
     shorter = _PART_OF.sub("", text)

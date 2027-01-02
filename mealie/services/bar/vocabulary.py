@@ -187,3 +187,41 @@ DESCRIPTORS = frozenset(
 
 # Every kitchen has these.
 ALWAYS_AVAILABLE = ("ice", "water")
+
+# Measure as shown -> the spellings found on recipe pages. The page's language is kept: nothing is converted.
+UNITS: dict[str, tuple[str, ...]] = {
+    "ml": ("milliliter", "milliliters", "millilitre", "millilitres"),
+    "cl": ("centiliter", "centiliters", "centilitre", "centilitres"),
+    "dl": ("deciliter", "deciliters", "decilitre", "decilitres"),
+    "l": ("liter", "liters", "litre", "litres"),
+    "g": ("gr", "gram", "grams", "gramme", "grammes"),
+    "oz": ("ounce", "ounces", "fl oz", "fl. oz", "fluid ounce", "fluid ounces", "once", "onces"),
+    "tsp": ("teaspoon", "teaspoons"),
+    "tbsp": ("tablespoon", "tablespoons"),
+    "bar spoon": ("bar spoons", "barspoon", "barspoons"),
+    "c. à café": ("c. a c", "c a c", "cac", "cc", "c a cafe", "cuillere a cafe", "cuilleres a cafe"),
+    "c. à soupe": ("c. a s", "c a s", "cas", "cs", "c a soupe", "cuillere a soupe", "cuilleres a soupe"),
+    "cuillère de bar": ("cuilleres de bar", "cuillere a bar", "cuilleres a bar"),
+    "dash": ("dashes",),
+    "trait": ("traits",),
+    "drop": ("drops",),
+    "goutte": ("gouttes",),
+    "splash": ("splashes",),
+    "part": ("parts",),
+    "dose": ("doses",),
+    "shot": ("shots",),
+    "cup": ("cups",),
+    "tasse": ("tasses",),
+    "pinch": ("pinches",),
+    "pincée": ("pincees",),
+    "sprig": ("sprigs",),
+    "brin": ("brins",),
+    "branche": ("branches",),
+    "leaf": ("leaves",),
+    "feuille": ("feuilles",),
+    "slice": ("slices",),
+    "tranche": ("tranches",),
+    "rondelle": ("rondelles",),
+    "wedge": ("wedges",),
+    "quartier": ("quartiers",),
+}

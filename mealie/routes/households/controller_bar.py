@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cached_property
 
-from fastapi import File, Form, HTTPException, status
+from fastapi import File, Form, HTTPException, Response, status
 from pydantic import UUID4
 
 from mealie.core.exceptions import NoEntryFound
@@ -14,23 +14,25 @@ from mealie.schema.household.bar import (
     BarBottleOut,
     BarBottleUpdate,
     BarCocktailCreate,
+    BarCocktailImport,
     BarCocktailOut,
     BarCocktailUpdate,
 )
 from mealie.schema.response import ErrorResponse
 from mealie.services.bar.bar_service import BadPhotoError, BarService
+from mealie.services.bar.cocktail_import import CocktailImportError, import_cocktail
 
 router = UserAPIRouter(prefix="/households/bar", tags=["Households: Bar"])
 
 
 @contextmanager
 def _service_errors() -> Iterator[None]:
-    """Map the bar service's exceptions to HTTP errors: missing → 404, unreadable photo → 400."""
+    """Map the bar service's exceptions to HTTP errors: missing → 404, unreadable photo or page → 400."""
     try:
         yield
     except NoEntryFound as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=ErrorResponse.respond(message=str(e))) from e
-    except BadPhotoError as e:
+    except (BadPhotoError, CocktailImportError) as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=ErrorResponse.respond(message=str(e))) from e
 
 
@@ -70,6 +72,19 @@ class HouseholdBarController(BaseUserController):
     @router.post("/cocktails", response_model=BarCocktailOut, status_code=status.HTTP_201_CREATED)
     def create_cocktail(self, data: BarCocktailCreate):
         return self.service.create_cocktail(data)
+
+    @router.post(
+        "/cocktails/import",
+        response_model=BarCocktailOut,
+        status_code=status.HTTP_201_CREATED,
+        responses={status.HTTP_200_OK: {"model": BarCocktailOut, "description": "Already imported from this page"}},
+    )
+    async def import_cocktail_from_url(self, data: BarCocktailImport, response: Response):
+        with _service_errors():
+            cocktail, created = await import_cocktail(self.repos, self.translator, data.url)
+        if not created:
+            response.status_code = status.HTTP_200_OK
+        return cocktail
 
     @router.get("/cocktails/{cocktail_id}", response_model=BarCocktailOut)
     def get_cocktail(self, cocktail_id: UUID4):
