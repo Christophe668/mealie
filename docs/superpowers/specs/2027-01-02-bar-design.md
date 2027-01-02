@@ -18,7 +18,9 @@ Christophe has different kinds of alcohol at home and wants a cocktail mode in M
 - A cocktail or bottle shows up in recipes, recipe search, meal plan, Today's recipe shelves, pantry, "Use first", the TRMNL screen, or the output of any existing MCP tool.
 - Using Bar creates foods, units, tags or categories in the group's recipe data.
 
-**Non-goals (this version)**: cook mode, comments, timeline, ratings, drink logging, deducting volumes after making a drink, planning cocktails, public or shared cocktail pages, a preloaded cocktail catalogue, shopping-list integration. Consequence of the last one: a bottle bought through the shopping list and "put away" still lands in the pantry, as today.
+**Non-goals (this version)**: cook mode, comments, timeline, ratings, drink logging, deducting volumes after making a drink, planning cocktails, public or shared cocktail pages, a preloaded cocktail catalogue, shopping-list integration. Consequence of the last one: a bottle bought through the shopping list and "put away" still lands in the pantry, as today. There is no "move to bar" action either: his pantry held no alcohol and his recipes no cocktails when checked on 2027-01-02.
+
+**Accepted consequence [call]**: separation works both ways. A recipe that needs white wine or rum does not see the bottle in Bar, and shows it as not in the pantry.
 
 ## 2. Approaches
 
@@ -57,18 +59,21 @@ Three household-scoped tables, one Alembic migration, SQLite and Postgres. `Hous
 
 Names, kinds and units are plain text on purpose: linking to `ingredient_foods` would put gin in the recipe food list. Names and kinds are stripped and must not be blank. Quantities are for one drink; there is no scaling. All bottles and cocktails are visible to, and editable by, every member of the household, as the pantry is.
 
-Photos live in their own data folder (`data/cocktails/{id}/`), using the same minifier and the same three sizes as recipe photos, with a media route of their own. Deleting a cocktail deletes its folder. The builder must verify that the built-in backup and restore cover the new tables and folder, and extend it if not.
+Photos live in their own data folder (`data/cocktails/{id}/`), using the same minifier and the same three sizes as recipe photos, with a media route of their own. Deleting a cocktail deletes its folder. Backup already covers all tables and the whole data folder; `data/cocktails` must be added to `ensure_directories` (`mealie/core/settings/directories.py`), because restore expects each folder to exist.
 
 ## 4. What can I make?
 
 Computed by the backend on read, never stored, so the UI and Claude agree. For each ingredient:
 
-1. Normalise the name (`IngredientFoodModel.normalize`, plus the existing singular/plural variants), then map it through a small built-in French/English alias table kept beside the service: rum/rhum, lime/citron vert, lemon/citron, sugar/sucre, sweet vermouth/vermouth rouge, and so on.
-2. Strip only a known leading or trailing juice/peel/wedge word ("lime juice", "jus de citron vert", "zeste de citron") so it matches the fruit.
+1. Normalise the name (`IngredientFoodModel.normalize`, plus singular/plural variants), then map it through a small built-in French/English alias table kept beside the service: rum/rhum, lime/citron vert, lemon/citron, sugar/sucre, sweet vermouth/vermouth rouge, and so on.
+2. Strip only a known leading or trailing juice/peel/wedge word ("lime juice", "jus de citron vert", "zeste de citron") so it matches the fruit, and a short list of descriptors that do not change what the thing is ("fresh", "freshly squeezed", "chilled", "frais", "pressé").
+   The existing `food_name_variants` is English only and changes only the end of the string; French plurals ("citrons verts") need a per-word rule or alias entries.
 3. It is **available** when it equals the `kind` or the `name` of a bottle whose level is not `out`, or the name of a pantry item (the linked food's name, or the item's own name).
 4. Ice and water always count as available.
 
 Matching is equality after these steps, never substring: "ginger" must not match "gin". A specific kind also satisfies its general one through an explicit parent table ("bourbon" satisfies "whiskey", "white rum" satisfies "rum"), not the other way round.
+
+**Alternatives**: a name such as "bourbon or rye whiskey" / "bourbon ou rye" is stored as written and split on the word "or"/"ou" when matching; any one of them being available is enough. No extra column.
 
 Optional ingredients never count as missing. Status is `ready` (0 missing), `almost` (exactly 1), or `missing` (2 or more), with the missing ingredient names listed. A cocktail with no required ingredients is `missing` with an empty list. Pantry quantities and dates are ignored: presence is enough, as elsewhere in the fork. Reading the pantry here never changes it.
 
@@ -79,7 +84,15 @@ Under `/api/households/bar`, controller → service → repository, schemas in `
 - `GET/POST /bottles`, `GET/PUT/DELETE /bottles/{id}`. Default order: kind, then name. No merging: two gins are two bottles.
 - `GET/POST /cocktails`, `GET/PUT/DELETE /cocktails/{id}`. Lists and single reads carry `status`, `missing`, and `available` per ingredient. `PUT` replaces the ingredient list.
 - `PUT /cocktails/{id}/image` (upload), `DELETE /cocktails/{id}/image`.
-- `POST /cocktails/import` `{url}`: reads the page with the existing scraper (`create_from_html`, with its `safehttp` protections, tags and categories off), parses each ingredient line without creating foods or units, saves a cocktail with its photo when there is one, and returns it. A page with no recipe data gives a readable error and saves nothing. A failed photo does not fail the import.
+- `POST /cocktails/import` `{url}`: reads the page with the existing scraper and its `safehttp` protections, tags and categories off, saves a cocktail and returns it.
+
+Import rules **[call]**:
+- **Ingredient lines** go through a small cocktail line parser of our own, in French and English: quantity (fractions and ranges included; a range keeps the lower number), a known bar unit (cl, ml, oz, dash/trait, barspoon/cuillère, leaf/feuille, slice/tranche...), then the name without a leading "of"/"de"/"d'". The app's ingredient parser is not used: it only understands English and renames ingredients to similar foods of the group. A line it cannot read is kept whole as the name.
+- **Garnishes** are marked optional: a line containing "garnish", "to serve", "décoration", "pour décorer" or "pour servir".
+- **Pages for several drinks**: when the page states more than one serving, quantities are divided by it, rounded to 2 decimals. Units are kept as written.
+- **No recipe on the page**: the scraper does not fail here; its OpenGraph fallback returns a stub ("Could not detect ingredients"). Import must detect that stub and return a readable error, saving nothing.
+- **Recipe folder**: `create_from_html` creates `data/recipes/{new id}/` and downloads the photo there. Import must avoid that (calling the scraper underneath) or move the photo and delete the folder on success and failure alike.
+- A failed photo does not fail the import.
 
 Both collections are small, so lists return everything (no paging UI).
 
@@ -126,11 +139,12 @@ Finished (folded)
 - **Bottle row**: tap opens the editor; a visible menu button offers Full, Low, Finished, Opened today, Remove. Nothing depends on hover.
 - Removing a bottle shows Undo, as in the pantry. Deleting a cocktail asks for confirmation, because its photo goes with it.
 - **Empty states**: no cocktails → "Add your first cocktail" with both ways to add; no bottles → "Add your first bottle".
-- **Navigation [C]**: desktop side menu entry after Pantry. The phone tab bar stays at five tabs; Today shows a small "Bar" link below the week strip at phone widths only. No cocktail content appears on Today. Household members only; never on public group pages.
+- **Navigation [C]**: desktop side menu entry after Pantry (the side menu and the tab bar share `primaryItems` in `AppShell.vue`, so that list needs splitting). The phone tab bar stays at five tabs; Today shows a small "Bar" link below the week strip at phone widths only. No cocktail content appears on Today. Household members only; never on public group pages.
 
 ## 8. Tests
 
 - Matching: both languages, plural, juice/peel, "ginger" is not "gin", parent kinds one way only, `out` bottles, optional ingredients, pantry items with and without a food.
+- Import: French and English lines, garnishes, several servings, alternatives, the no-recipe stub, and no leftover folder under `data/recipes`.
 - REST: CRUD, validation, household isolation, image upload and delete, import success and failure.
 - **Separation**: after creating, importing and editing bar data, the group's recipes, foods, units, tags, categories and pantry are unchanged.
 - MCP: each tool, scopes, household isolation, nothing written when one entry is invalid.
