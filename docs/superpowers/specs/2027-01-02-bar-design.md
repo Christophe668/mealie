@@ -1,6 +1,6 @@
 # Bar: bottles and cocktails, separate from food
 
-Date: 2027-01-02. Status: draft, waiting for Christophe's approval. Base: fork `main` (05ad5847d). Follows the data, MCP and UI conventions of `2026-10-24-pantry-slice-design.md` and `2026-10-24-ui-redesign-design.md`.
+Date: 2027-01-02. Status: approved by Christophe (2027-01-02). Base: fork `main` (05ad5847d). Follows the data, MCP and UI conventions of `2026-10-24-pantry-slice-design.md` and `2026-10-24-ui-redesign-design.md`.
 
 Marks: **[C]** = decided by Christophe; **[call]** = proposed by Claude, open to correction.
 
