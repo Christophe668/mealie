@@ -2,7 +2,6 @@ import contextlib
 import json
 from datetime import date, timedelta
 from typing import Any
-from uuid import uuid4
 
 import httpx
 import pytest
@@ -35,6 +34,8 @@ from tests.utils.fixture_schemas import TestUser
 
 SCOPES = ["recipes:read", "recipes:write", "pantry:write"]
 TODAY = date(2026, 10, 24)
+# fixed, because parallel test runs need the same test names everywhere
+UNKNOWN_ID = "00000000-0000-4000-8000-000000000000"
 IMAGE_URL = "https://images.example.com/negroni.png"
 
 
@@ -120,7 +121,7 @@ async def test_get_cocktail(monkeypatch: pytest.MonkeyPatch, session: Session, u
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("cocktail_id", ["nope", str(uuid4())])
+@pytest.mark.parametrize("cocktail_id", ["nope", UNKNOWN_ID])
 async def test_get_cocktail_unknown_id(
     monkeypatch: pytest.MonkeyPatch, session: Session, unique_user_fn_scoped: TestUser, cocktail_id: str
 ):
@@ -161,11 +162,11 @@ async def test_update_bottles_add_update_remove(
         ({"add": [{"name": "Gin"}]}, "kind"),
         ({"add": [{"name": "Gin", "kind": "gin", "level": "half"}]}, "level"),
         ({"update": [{"level": "low"}]}, "missing id"),
-        ({"update": [{"id": str(uuid4()), "level": "low"}]}, "bottle not found"),
+        ({"update": [{"id": UNKNOWN_ID, "level": "low"}]}, "bottle not found"),
         ({"update": [{"id": "GIN", "level": "low"}, {"id": "GIN", "note": "x"}]}, "repeated id"),
         ({"update": [{"id": "GIN", "level": "low"}], "remove": ["GIN"]}, "also in remove"),
         ({"remove": ["RUM", "RUM"]}, "repeated id"),
-        ({"remove": [str(uuid4())]}, "bottle not found"),
+        ({"remove": [UNKNOWN_ID]}, "bottle not found"),
     ],
 )
 async def test_update_bottles_writes_nothing_when_one_entry_is_bad(

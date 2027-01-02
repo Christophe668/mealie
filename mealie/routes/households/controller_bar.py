@@ -8,6 +8,7 @@ from pydantic import UUID4
 from mealie.core.exceptions import NoEntryFound
 from mealie.routes._base.base_controllers import BaseUserController
 from mealie.routes._base.controller import controller
+from mealie.routes._base.permissions import not_found
 from mealie.routes._base.routers import UserAPIRouter
 from mealie.schema.household.bar import (
     BarBottleCreate,
@@ -31,7 +32,7 @@ def _service_errors() -> Iterator[None]:
     try:
         yield
     except NoEntryFound as e:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=ErrorResponse.respond(message=str(e))) from e
+        raise not_found(str(e)) from e
     except (BadPhotoError, CocktailImportError) as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=ErrorResponse.respond(message=str(e))) from e
 
