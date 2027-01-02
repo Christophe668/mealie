@@ -39,7 +39,18 @@ export const useStaticRoutes = () => {
     return `${prefix}/media/recipes/${recipeId}/assets/${assetName}`;
   }
 
+  // A cocktail's `image` is its version: it changes with every new photo.
+  function cocktailImage(cocktailId: string, version: string) {
+    return `${prefix}/media/cocktails/${cocktailId}/images/original.webp?version=${version}`;
+  }
+
+  function cocktailSmallImage(cocktailId: string, version: string) {
+    return `${prefix}/media/cocktails/${cocktailId}/images/min-original.webp?version=${version}`;
+  }
+
   return {
+    cocktailImage,
+    cocktailSmallImage,
     recipeImage,
     recipeSmallImage,
     recipeTinyImage,

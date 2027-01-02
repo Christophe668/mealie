@@ -1,14 +1,18 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { reactive, ref } from "vue";
-import type { BarBottleOut } from "~/lib/api/types/household";
+import type { BarBottleOut, BarCocktailOut } from "~/lib/api/types/household";
 
 // The page wires the bar composable to the Bar components; the composable is a stand-in here.
 const bar = vi.hoisted(() => ({ current: null as any }));
 vi.mock("~/composables/use-bar", () => ({ useBar: () => bar.current }));
+vi.mock("~/composables/api", () => ({ useStaticRoutes: () => ({ cocktailSmallImage: () => "" }) }));
 vi.mock("~/composables/use-toast", () => ({ alert: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }));
 
 const gin: BarBottleOut = { id: "gin", groupId: "g", householdId: "h", name: "Tanqueray", kind: "gin", level: "full" };
+const negroni = {
+  id: "n", groupId: "g", householdId: "h", name: "Negroni", status: "ready", missing: [], ingredients: [{ name: "gin", available: true }],
+} as BarCocktailOut;
 const route = reactive({ path: "/household/bar", params: {}, query: {} as Record<string, string> });
 const push = vi.fn();
 
@@ -105,5 +109,38 @@ describe("bar page: bottles", () => {
 
     expect(wrapper.find("[role=alert]").text()).toContain("Couldn’t load the bar.");
     expect(wrapper.text()).not.toContain("Add your first bottle");
+  });
+});
+
+describe("bar page: cocktails", () => {
+  beforeEach(() => {
+    route.query = {};
+  });
+
+  test("an empty list offers both ways to add, and so does Add", async () => {
+    const wrapper = await render();
+
+    expect(wrapper.text()).toContain("Add your first cocktail");
+    await wrapper.findAll("button").find(b => b.text() === "Write it myself")!.trigger("click");
+    expect(wrapper.find("form h2").text()).toBe("New cocktail");
+
+    bar.current.cocktails.value = [negroni];
+    await flushPromises();
+    await wrapper.find("button[aria-haspopup=menu]").trigger("click");
+    expect(wrapper.findAll("[role=menuitem]").map(i => i.text())).toEqual(["From a link", "Write it myself"]);
+  });
+
+  test("an import opens the cocktail, and says when it was already there", async () => {
+    const { alert } = await import("~/composables/use-toast");
+    bar.current.importCocktail.mockResolvedValue({ cocktail: negroni, alreadyThere: true });
+    const wrapper = await render();
+
+    await wrapper.findAll("button").find(b => b.text() === "From a link")!.trigger("click");
+    await wrapper.find("form input").setValue("https://example.com/negroni");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+
+    expect(push).toHaveBeenCalledWith("/household/bar/n");
+    expect(vi.mocked(alert.info)).toHaveBeenCalledWith("Negroni was already in your bar");
   });
 });

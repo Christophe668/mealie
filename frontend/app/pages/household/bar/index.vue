@@ -26,7 +26,53 @@
       <DsButton v-if="tab === 'bottles' && bottles.length" icon="createAlt" @click="openBottle(null)">
         {{ $t("bar.add") }}
       </DsButton>
+      <AppShellMenu
+        v-else-if="tab === 'cocktails' && cocktails.length"
+        :items="addCocktailItems"
+        :label="$t('bar.add')"
+        trigger-class="bar-page__add ds-focus"
+        placement="bottom-end"
+      >
+        <template #trigger>
+          <DsIcon name="createAlt" :size="18" />
+          {{ $t("bar.add") }}
+        </template>
+      </AppShellMenu>
     </div>
+
+    <template v-if="tab === 'cocktails'">
+      <template v-if="cocktails.length">
+        <label class="bar-page__search">
+          <span class="bar-page__sr">{{ $t("bar.search") }}</span>
+          <DsIcon name="search" :size="18" class="bar-page__search-icon" />
+          <input
+            v-model="query"
+            type="search"
+            class="bar-page__search-input"
+            :placeholder="$t('bar.search')"
+            autocomplete="off"
+            enterkeyhint="search"
+          >
+        </label>
+        <BarCocktailList :cocktails="cocktails" :query="query" />
+      </template>
+      <div v-else-if="!loading && !failed" class="bar-page__empty">
+        <p class="bar-page__empty-title">
+          {{ $t("bar.no-cocktails-title") }}
+        </p>
+        <p class="bar-page__empty-text ds-muted">
+          {{ $t("bar.no-cocktails-text") }}
+        </p>
+        <div class="bar-page__empty-actions">
+          <DsButton variant="dark" @click="importing = true">
+            {{ $t("bar.from-a-link") }}
+          </DsButton>
+          <DsButton variant="line" @click="writing = true">
+            {{ $t("bar.write-it-myself") }}
+          </DsButton>
+        </div>
+      </div>
+    </template>
 
     <template v-if="tab === 'bottles'">
       <BarBottleList
@@ -52,19 +98,27 @@
       :kinds="bottles.map(bottle => bottle.kind)"
       :save="saveBottle"
     />
+    <BarCocktailDialog v-model="writing" :cocktail="null" :save="saveCocktail" />
+    <BarImportDialog v-model="importing" :import-cocktail="importCocktail" @imported="openImported" />
   </div>
 </template>
 
 <script setup lang="ts">
 import DsButton from "~/components/Design/DsButton.vue";
 import DsEmpty from "~/components/Design/DsEmpty.vue";
+import DsIcon from "~/components/Design/DsIcon.vue";
 import BarBottleDialog from "~/components/Domain/Bar/BarBottleDialog.vue";
 import BarBottleList from "~/components/Domain/Bar/BarBottleList.vue";
+import BarCocktailDialog from "~/components/Domain/Bar/BarCocktailDialog.vue";
+import BarCocktailList from "~/components/Domain/Bar/BarCocktailList.vue";
+import BarImportDialog from "~/components/Domain/Bar/BarImportDialog.vue";
+import AppShellMenu from "~/components/Layout/AppShellMenu.vue";
 import { useAppShellTitle } from "~/composables/use-app-shell-title";
-import { useBar } from "~/composables/use-bar";
+import { useBar, type PhotoChange } from "~/composables/use-bar";
 import { useDayRollover } from "~/composables/use-day-rollover";
 import { alert } from "~/composables/use-toast";
-import type { BarBottleCreate, BarBottleOut } from "~/lib/api/types/household";
+import type { BarBottleCreate, BarBottleOut, BarCocktailCreate, BarCocktailOut } from "~/lib/api/types/household";
+import type { AppShellMenuItem } from "~/types/application-types";
 
 definePageMeta({
   middleware: ["auth"],
@@ -72,6 +126,7 @@ definePageMeta({
 
 const i18n = useI18n();
 const route = useRoute();
+const router = useRouter();
 
 useAppShellTitle(() => i18n.t("bar.title"));
 useSeoMeta({ title: () => i18n.t("bar.title") });
@@ -80,6 +135,7 @@ const today = useDayRollover();
 const {
   bottles, cocktails, loading, failed, refresh,
   addBottle, updateBottle, removeBottle, restoreBottle, setLevel, markOpened,
+  createCocktail, importCocktail,
 } = useBar();
 
 // The tab lives in the URL, so Back and a shared link land on the same one.
@@ -88,6 +144,35 @@ const tabs = computed(() => [
   { key: "cocktails", label: i18n.t("bar.cocktails"), to: "/household/bar" },
   { key: "bottles", label: i18n.t("bar.bottles"), to: "/household/bar?tab=bottles" },
 ]);
+
+// =====================================================
+// Cocktails
+
+const query = ref("");
+const importing = ref(false);
+const writing = ref(false);
+
+const addCocktailItems = computed<AppShellMenuItem[]>(() => [
+  { key: "link", label: i18n.t("bar.from-a-link"), icon: "link", onSelect: () => (importing.value = true) },
+  { key: "write", label: i18n.t("bar.write-it-myself"), icon: "edit", onSelect: () => (writing.value = true) },
+]);
+
+const openCocktail = (cocktail: BarCocktailOut) => router.push(`/household/bar/${cocktail.id}`);
+
+async function saveCocktail(data: BarCocktailCreate, photo: PhotoChange) {
+  const cocktail = await createCocktail(data, photo);
+  if (cocktail) {
+    openCocktail(cocktail);
+  }
+  return !!cocktail;
+}
+
+function openImported(cocktail: BarCocktailOut, alreadyThere: boolean) {
+  if (alreadyThere) {
+    alert.info(i18n.t("bar.already-imported", { name: cocktail.name }));
+  }
+  openCocktail(cocktail);
+}
 
 // =====================================================
 // Bottles
@@ -192,5 +277,93 @@ async function remove(bottle: BarBottleOut) {
   border-color: var(--ds-text);
   background: var(--ds-text);
   color: var(--ds-surface);
+}
+
+/* The menu's trigger, dressed as the primary DsButton next to it on the other tab. */
+.bar-page__head :deep(.bar-page__add) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space);
+  min-height: calc(var(--ds-space) * 5);
+  padding: calc(var(--ds-space) * 1.25) calc(var(--ds-space) * 1.75);
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-ctl);
+  background: var(--ds-accent);
+  color: var(--ds-accent-text);
+  font: inherit;
+  font-size: var(--ds-t-2);
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.bar-page__head :deep(.ds-menu__list) {
+  z-index: 3;
+}
+
+.bar-page__search {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space);
+  min-height: 46px;
+  padding: 0 calc(var(--ds-space) * 1.5);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-card);
+  background: var(--ds-surface);
+}
+
+.bar-page__search:focus-within {
+  border-color: var(--ds-text);
+  outline: 2px solid var(--ds-text);
+  outline-offset: 2px;
+}
+
+.bar-page__search-icon {
+  color: var(--ds-text-2);
+}
+
+.bar-page__search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ds-text);
+  font: inherit;
+  font-size: var(--ds-t-3);
+}
+
+.bar-page__search-input::placeholder {
+  color: var(--ds-text-2);
+}
+
+.bar-page__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space);
+  padding: calc(var(--ds-space) * 3);
+  border: 1px dashed var(--ds-border);
+  border-radius: var(--ds-radius-card);
+}
+
+.bar-page__empty-title {
+  margin: 0;
+  font-size: var(--ds-t-3);
+  font-weight: 600;
+}
+
+.bar-page__empty-text {
+  margin: 0;
+  font-size: var(--ds-t-2);
+}
+
+.bar-page__empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space);
+  margin-top: var(--ds-space);
 }
 </style>
