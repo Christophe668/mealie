@@ -154,3 +154,17 @@ Finished (folded)
 ## 9. Left to the builder
 
 File layout and component split, the exact alias, parent and suggestion lists (cover common spirits, liqueurs, vermouths, bitters, mixers and citrus in both languages), glass suggestions, copy details, icons, length limits (follow `recipe_writer.py`).
+
+## 10. Implemented (2027-01-02)
+
+Built as designed. Where the code differs, and why:
+
+- **Matching** ignores text in brackets, text after a comma, and "top up with". Imported lines carry these ("lime juice, freshly squeezed") and would never match otherwise.
+- **Import** also divides by a yield counted in drinks or glasses, not only in servings, so the amounts are always for one drink.
+- **Kind suggestions** live in the frontend (`frontend/app/lib/bar/kinds.ts`), one list per language. Only the bottle form uses them.
+- **`save_cocktail`** also takes plain lines ("3 cl gin"), read by the same parser as an import.
+- **Import errors** show next to the link only. This needed a request option, `suppressErrorAlert`, or the same text also popped up as a toast.
+- **Shared code moved**: the text limits to `mealie/services/claude_context/text_limits.py`, and the photo download of `set_recipe_image` to `download_image` in `mealie/mcp/tools/recipe_write.py`.
+- **Page title**: a page opened at `/household/bar/` lost its title when a tab linked to `/household/bar`. `useAppShellTitle` now treats the two paths as one, for every page.
+
+Checked on SQLite and Postgres 15 (upgrade, downgrade, upgrade, and no difference between models and migration for the bar tables), and by hand in the built app at 360 px and 1280 px, in French and English, with real pages from liquor.com and 750g.com. Some sites refuse the import (bbcgoodfood.com did); the dialog says so.
