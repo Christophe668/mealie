@@ -26,6 +26,7 @@ import { MealPlanRulesApi } from "./user/group-mealplan-rules";
 import { GroupDataSeederApi } from "./user/group-seeder";
 import { AIProvidersAPI } from "./user/group-ai-providers";
 import { McpConnectionsApi } from "./user/mcp-connections";
+import { HouseholdBarApi } from "./user/household-bar";
 import { HouseholdCookingApi } from "./user/household-cooking";
 import { HouseholdPantryApi } from "./user/household-pantry";
 import { HouseholdProfileApi } from "./user/household-profile";
@@ -61,6 +62,7 @@ export class UserApiClient {
   public seeders: GroupDataSeederApi;
   public aiProviders: AIProvidersAPI;
   public mcpConnections: McpConnectionsApi;
+  public householdBar: HouseholdBarApi;
   public householdPantry: HouseholdPantryApi;
   public householdCooking: HouseholdCookingApi;
   public householdProfile: HouseholdProfileApi;
@@ -86,6 +88,7 @@ export class UserApiClient {
     this.mealplans = new MealPlanAPI(requests);
     this.mealplanRules = new MealPlanRulesApi(requests);
     this.mcpConnections = new McpConnectionsApi(requests);
+    this.householdBar = new HouseholdBarApi(requests);
     this.householdPantry = new HouseholdPantryApi(requests);
     this.householdCooking = new HouseholdCookingApi(requests);
     this.householdProfile = new HouseholdProfileApi(requests);

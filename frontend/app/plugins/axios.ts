@@ -7,6 +7,8 @@ import { isSafeRedirectTarget } from "~/lib/validators/redirect";
 declare module "axios" {
   interface AxiosRequestConfig {
     suppressAlert?: boolean;
+    /** The caller shows a failure itself, so the response interceptor raises no toast for it. */
+    suppressErrorAlert?: boolean;
   }
 }
 
@@ -125,7 +127,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       }
 
       const errorMessage = getErrorDetailMessage(error?.response?.data?.detail);
-      if (errorMessage) {
+      if (errorMessage && !config?.suppressErrorAlert) {
         alert.error(errorMessage);
       }
 

@@ -138,9 +138,26 @@ describe("AppShell", () => {
     const wrapper = render();
 
     const labels = wrapper.findAll(".ds-rail nav").at(0)!.findAll("a").map(a => a.text().trim());
-    expect(labels).toEqual(["Today", "Recipes", "Plan", "Shop", "Pantry"]);
+    expect(labels).toEqual(["Today", "Recipes", "Plan", "Shop", "Pantry", "Bar"]);
     expect(link(wrapper, ".ds-rail", "Pantry").attributes("aria-current")).toBe("page");
     expect(link(wrapper, ".ds-rail", "Shop").attributes("aria-current")).toBeUndefined();
+  });
+
+  test("Bar is in the rail only, marked on its pages, where the floating add button makes room", async () => {
+    route.path = "/household/bar/abc";
+    const wrapper = render();
+
+    expect(link(wrapper, ".ds-rail", "Bar").attributes("href")).toBe("/household/bar");
+    expect(link(wrapper, ".ds-rail", "Bar").attributes("aria-current")).toBe("page");
+    expect(wrapper.findAll(".ds-tabbar a").map(a => a.text().trim())).toEqual(["Today", "Recipes", "Plan", "Shop", "Pantry"]);
+    expect(wrapper.find(".ds-shell__fab").exists()).toBe(false);
+  });
+
+  test("visitors of a public group see no Bar", () => {
+    mocks.loggedIn.value = false;
+    const wrapper = render();
+
+    expect(wrapper.findAll("a").map(a => a.attributes("href"))).not.toContain("/household/bar");
   });
 
   test("the tab bar carries the five primary destinations, Pantry included", async () => {

@@ -9,7 +9,7 @@
         class="ds-desktop-only"
         :brand-name="brandName"
         :home-to="todayPath"
-        :items="primaryItems"
+        :items="railItems"
         :secondary-items="secondaryItems"
         :user-name="loggedIn ? auth.user.value?.fullName || '' : undefined"
         :user-items="userItems"
@@ -81,6 +81,7 @@ import type { AppShellMenuItem, AppShellNavItem } from "~/types/application-type
 const PLAN_PATH = "/household/mealplan/planner/view";
 const SHOP_PATH = "/shopping-lists";
 const PANTRY_PATH = "/household/pantry";
+const BAR_PATH = "/household/bar";
 const CONNECTIONS_PATH = "/user/connections";
 const SETTINGS_PATH = "/user/profile";
 const HOUSEHOLD_PATH = "/household/profile";
@@ -167,6 +168,17 @@ const primaryItems = computed<AppShellNavItem[]>(() => {
   ];
 });
 
+/** The rail has room for Bar; on phones the tab bar stays at five and Today links to it. */
+const railItems = computed<AppShellNavItem[]>(() => {
+  if (!isOwnGroup.value) {
+    return primaryItems.value;
+  }
+  return [
+    ...primaryItems.value,
+    { key: "bar", label: i18n.t("app-shell.bar"), to: BAR_PATH, icon: "glassCocktail", active: isUnder(BAR_PATH) },
+  ];
+});
+
 const secondaryItems = computed<AppShellNavItem[]>(() => {
   if (!loggedIn.value) {
     return [];
@@ -214,7 +226,7 @@ const addItems = computed<AppShellMenuItem[]>(() => {
 
 /**
  * Pages that pin their own action above the tab bar (a shopping list's and the pantry's add field, a recipe's
- * Start cooking, the editor's Save) keep that spot: the floating "+" would cover it.
+ * Start cooking, the editor's Save) keep that spot: the floating "+" would cover it. Bar has its own Add.
  */
 const showFab = computed(() => {
   if (!addItems.value.length) {
@@ -222,6 +234,7 @@ const showFab = computed(() => {
   }
   const ownBottomAction = currentPath.value.startsWith(`${SHOP_PATH}/`)
     || isUnder(PANTRY_PATH)
+    || isUnder(BAR_PATH)
     || isUnder(`${todayPath.value}/r`);
   return !ownBottomAction;
 });
