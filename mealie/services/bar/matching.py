@@ -13,12 +13,19 @@ from mealie.schema.household.pantry import PantryItemOut
 
 from .vocabulary import ALWAYS_AVAILABLE, DESCRIPTORS, PARENTS, SYNONYMS
 
-# "jus de citron", "zeste d'orange", "feuilles de menthe"
-_PART_OF = re.compile(r"^(?:jus|zeste|ecorce|quartier|rondelle|tranche|feuille)s? (?:de |d'|d )")
+_ARTICLE = re.compile(r"^(?:(?:une?|les?|la|an?|the) |l')")
+# "1", "un", "half a": how many of the thing, in "juice of 1 lime", "jus d'un citron"
+_COUNT = r"(?:[\d/]+ )?(?:half )?(?:une? |an? )?"
+# "jus de citron", "zeste d'orange", "feuilles de menthe", "juice of 1 lime", "sprig of mint"
+_PART_OF = re.compile(
+    r"^(?:(?:jus|zeste|ecorce|quartier|rondelle|tranche|feuille|brin)s? (?:de |d'|d )"
+    rf"|(?:juice|zest|peel|twist|wedge|wheel|slice|sprig|leaf|leave)s? of ){_COUNT}"
+)
 # "lime juice", "orange twist", "mint leaves"
-_PART = re.compile(r" (?:juice|zest|peel|twist|wedge|wheel|slice|leaf|leave)s?$")
+_PART = re.compile(r" (?:juice|zest|peel|twist|wedge|wheel|slice|sprig|leaf|leave)s?$")
 # what doesn't name the thing: "gin (such as Tanqueray)", "lime juice, freshly squeezed"
-_ASIDE = re.compile(r"\s*\([^)]*\)|,.*$")
+_BRACKETS = re.compile(r"\s*\([^)]*\)")
+_ASIDE = re.compile(rf"{_BRACKETS.pattern}|,.*$")
 # "top up with soda", "compléter avec de l'eau gazeuse"
 _TOP_UP = re.compile(
     r"^(?:top(?:ped)?(?: up| off)? with|completer (?:avec|de)|allonger (?:avec|de|d')) ?(?:de l'|du |de la )?"
@@ -38,9 +45,9 @@ def _singular(word: str) -> str:
 
 def _simplified(name: str) -> str:
     thing = _ASIDE.sub("", name).strip() or name
-    words = _TOP_UP.sub("", IngredientFoodModel.normalize(thing)).split()
+    words = _ARTICLE.sub("", _TOP_UP.sub("", IngredientFoodModel.normalize(thing))).split()
     # a name made only of descriptors ("frais") keeps them
-    text = " ".join([word for word in words if word not in DESCRIPTORS] or words)
+    text = " ".join([word for word in words if DESCRIPTORS.isdisjoint((word, _singular(word)))] or words)
     shorter = _PART_OF.sub("", text)
     if shorter == text:
         shorter = _PART.sub("", text)
@@ -84,7 +91,9 @@ def available_keys(bottles: Iterable[BarBottleOut], pantry: Iterable[PantryItemO
 
 def is_available(ingredient_name: str, keys: frozenset[str]) -> bool:
     """Whether an ingredient is at home; of "rye or bourbon", either one is enough."""
-    return any(canonical(part) in keys for part in _ALTERNATIVES.split(ingredient_name))
+    # the "or" of "gin (London dry or Plymouth)" is not a choice between two ingredients
+    wanted = _BRACKETS.sub("", ingredient_name).strip() or ingredient_name
+    return any(canonical(part) in keys for part in _ALTERNATIVES.split(wanted))
 
 
 @dataclass(frozen=True)

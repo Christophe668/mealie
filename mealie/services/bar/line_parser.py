@@ -12,18 +12,26 @@ from mealie.services.claude_context.text_limits import MAX_NAME, MAX_QUANTITY
 from .vocabulary import UNITS
 
 _FRACTIONS = "½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞"
-# "1 1/2", "1 ½", "1½", "3/4", "½", "1,5", "2"
-_NUMBER = rf"(?:\d+\s+\d+/\d+|\d+\s*[{_FRACTIONS}]|\d+/\d+|[{_FRACTIONS}]|\d+(?:[.,]\d+)?)"
+# "1 1/2", "1-1/2", "1 ½", "1½", "3/4", "½", "1,5", "2"
+_NUMBER = rf"(?:\d+(?:\s+|-)\d+/\d+|\d+(?:\s*|-)[{_FRACTIONS}]|\d+/\d+|[{_FRACTIONS}]|\d+(?:[.,]\d+)?)"
 _QUANTITY = re.compile(rf"(?P<low>{_NUMBER})(?:\s*(?:-|–|—|\bà\b|\bto\b|\bou\b|\bor\b)\s*{_NUMBER})?", re.IGNORECASE)
 _BULLET = re.compile(r"^[-–—•*·]\s+")
 _LINKING_WORD = re.compile(r"^(?:(?:de la|de|du|des|of)\s+|(?:de l|d)['’]\s*)", re.IGNORECASE)
 
-_GARNISH_FIRST = re.compile(r"^(?:garnish|garniture|d[ée]coration|d[ée]cor)\s*:\s*", re.IGNORECASE)
-_GARNISH_LAST = re.compile(
-    r"[\s,(–-]*(?:\b(?:for|to|as)(?: an?| the)? garnish(?:ing)?|,\s*garnish|\boptional"
-    r"|\bpour (?:la |le )?(?:d[ée]cor(?:er|ation)?|garnir|garniture)|\b(?:facultati(?:f|ve)|optionnel(?:le)?))\)?\.?$",
+_GARNISH_FIRST = re.compile(
+    r"^(?:(?:garnish|garniture|d[ée]coration|d[ée]cor)\s*:\s*"
+    r"|garnish with\s+(?:an?\s+|the\s+)?"
+    r"|(?:d[ée]corer|garnir)\s+(?:avec\s+|de\s+|d['’]\s*)(?:une?\s+)?)",
     re.IGNORECASE,
 )
+_GARNISH_LAST = re.compile(
+    r"[\s,(–-]*(?:\b(?:(?:for|to|as)(?: an?| the)? )?garnish(?:ing)?|\b(?:to serve|for serving)|\boptional"
+    r"|\bpour (?:la |le )?(?:d[ée]cor(?:er|ation)?|garnir|garniture|servir|service)"
+    r"|\b(?:facultati(?:f|ve)|optionnel(?:le)?))\)?\.?$",
+    re.IGNORECASE,
+)
+# "mint leaves, plus extra to serve": only the extra is for show, the mint is needed
+_PLUS_EXTRA = re.compile(r"[\s,(]+plus\s.*$", re.IGNORECASE)
 
 
 def _fold(text: str) -> str:
@@ -41,7 +49,7 @@ _OTHER_MEASURE = re.compile(rf"^\s*(?:\(\s*{_NUMBER}\s*{_UNIT.pattern}\s*\)|/\s*
 
 def _value(text: str) -> float | None:
     total = 0.0
-    for part in re.sub(rf"([{_FRACTIONS}])", r" \1", text).split():
+    for part in re.sub(rf"([{_FRACTIONS}])", r" \1", text).replace("-", " ").split():
         if "/" in part:
             top, bottom = part.split("/")
             if int(bottom) == 0:
@@ -60,6 +68,8 @@ def parse_line(line: str) -> BarIngredientIn:
     bare = _GARNISH_LAST.sub("", _GARNISH_FIRST.sub("", text)).strip()
     optional = bool(bare) and bare != text
     text = bare or text
+    if optional and (needed := _PLUS_EXTRA.sub("", text)) != text:
+        text, optional = needed, False
 
     quantity, unit, name = _split(text)
     return BarIngredientIn(name=name[:MAX_NAME], quantity=quantity, unit=unit, optional=optional)
