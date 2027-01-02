@@ -289,5 +289,8 @@
     }
     fit();
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fit); }
+    // TRMNL's servers run this before their styles have laid the page out (the column was 238 px, not 710),
+    // which hid the photo; run again once everything is loaded
+    window.addEventListener("load", fit);
   })();
 </script>
