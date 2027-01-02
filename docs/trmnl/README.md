@@ -53,8 +53,10 @@ TRMNL cloud fetches the URL from outside, but `mealie.christophepecsteen.site` s
   the `/mcp` one in [`dev/cloudflare-access-bypass.sh`](../../dev/cloudflare-access-bypass.sh) (that script only
   lists the MCP paths). The Mealie token still protects the endpoint.
 - **WAF**: add the same path to the exception of the "Block outside Belgium" rule.
-- **Photo**: the recipe photo is fetched by TRMNL from `/api/media/recipes/<id>/images/min-original.webp`. Either
-  open `/api/media/recipes/` the same way, or accept that the photo doesn't show (the rest of the screen works).
+- **Photo**: nothing to open. Mealie writes the photo into the data itself (`recipe.imageUrl` is a
+  `data:image/jpeg;base64,…` URI, a grey JPEG of at most 560×700, around 80 KB), so TRMNL's renderer fetches
+  nothing else. A link made it fetch the photo from Germany: the WAF blocked that, and when it got through the
+  screenshot was sometimes taken before the photo had loaded.
 
 ## Checking it
 

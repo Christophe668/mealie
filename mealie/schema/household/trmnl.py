@@ -14,6 +14,7 @@ class TrmnlRecipe(MealieModel):
     facts: str
     """Time, servings and last verdict, already in French and joined with " · "; empty when none is known."""
     image_url: str | None = None
+    """The photo as a `data:image/jpeg;base64,...` URI, so TRMNL has nothing to fetch; None without a photo."""
 
 
 class TrmnlToBuy(MealieModel):
